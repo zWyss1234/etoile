@@ -18,3 +18,6 @@ horloge du téléphone reculée ; sauvegarde abîmée ; toutes les questions dé
 
 Choix faits en construisant : l'Ascension de la Nuit s'arrête au 15e étage pour rester vers 5 minutes ;
 en jeu libre elle continue. Réglage « Plus de temps » pour doubler les chronos.
+
+Mode Hard : `js/hard.js` (règles pures), `data/banque.json` (fabriqué par `outils/banque-faits.mjs` puis `outils/banque.mjs`,
+faits Wikidata CC0). La banque a son propre cache dans `sw.js` (`BANQUE`), à renommer seulement si elle change.
