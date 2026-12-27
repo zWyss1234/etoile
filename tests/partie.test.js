@@ -38,7 +38,8 @@ test('la première ascension monte en difficulté', () => {
 });
 test('jeu libre : seulement des questions déjà vues, puis fin', () => {
   const e = etatNeuf(); assert.equal(P.libreOuvert(e), false);
-  QUESTIONS.slice(0, 30).forEach((q) => repondre(e, q.id, true, 1)); assert.equal(P.libreOuvert(e), true);
+  QUESTIONS.slice(0, 30).forEach((q) => repondre(e, q.id, true, 1)); assert.equal(P.libreOuvert(e), false);
+  compterNuit(e, 1); assert.equal(P.libreOuvert(e), true);
   const p = P.creerLibre(1); let q, n = 0;
   while ((q = P.questionAscension(e, QUESTIONS, p, 1))) { assert.ok(q.id in e.etoiles); p.utilisees.push(q.id); p.etage++; n++; }
   assert.equal(n, 30);

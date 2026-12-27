@@ -1,5 +1,5 @@
 // Choix des questions et déroulé d'une partie. Règles pures.
-export const TAILLE_RALLUMER = 6, TAILLE_DUEL = 2, NEUVES_ASCENSION = 8, SOMMET = 15, VIES = 3, SEUIL_LIBRE = 30;
+export const TAILLE_RALLUMER = 6, TAILLE_DUEL = 2, NEUVES_ASCENSION = 8, SOMMET = 15, VIES = 3;
 
 export function melanger(liste, hasard = Math.random) {
   const l = [...liste];
@@ -86,4 +86,5 @@ export function finAscension(p) {
   return null;
 }
 
-export const libreOuvert = (etat) => Object.keys(etat.etoiles).length >= SEUIL_LIBRE;
+/** Le jeu libre s'ouvre dès la première Nuit terminée. */
+export const libreOuvert = (etat) => etat.nuits > 0;
