@@ -22,4 +22,5 @@ function jouer(f) {
 export const juste = (suite) => jouer(() => { const f = GAMME[Math.min(suite, GAMME.length - 1)]; note(f, 0, 0.5); note(f * 1.5, 0.07, 0.6, 0.05); });
 export const faux = () => jouer(() => { note(196, 0, 0.28, 0.08, 'triangle'); note(164.81, 0.1, 0.4, 0.08, 'triangle'); });
 export const indice = () => jouer(() => note(392, 0, 0.18, 0.04));
+export const buzz = () => jouer(() => { note(220, 0, 0.16, 0.1, 'square'); note(330, 0.02, 0.22, 0.05, 'square'); });
 export const final = () => jouer(() => [0, 2, 4, 5].forEach((n, i) => note(GAMME[n], i * 0.12, 0.9, 0.07)));
