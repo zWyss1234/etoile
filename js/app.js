@@ -202,10 +202,9 @@ function valider(q, bouton, eclat) {
   ecran.append(bas); dire(`${verdict} ${q.explication}`);
   // Laisse un instant pour ne pas valider par erreur avec le même geste
   const c = bas.querySelector('button'); setTimeout(() => c.addEventListener('click', suivante, { once: true }), 250);
-  requestAnimationFrame(() => { // l'explication ne doit pas cacher la bonne réponse
-    const cache = ecran.querySelector('.bonne').getBoundingClientRect().bottom - (innerHeight - bas.offsetHeight) - 4;
-    if (cache > 0) scrollBy({ top: cache, behavior: calme() ? 'auto' : 'smooth' });
-  });
+  // L'explication ne doit pas cacher la bonne réponse
+  const cache = ecran.querySelector('.bonne').getBoundingClientRect().bottom - (innerHeight - bas.offsetHeight) - 4;
+  if (cache > 0) scrollBy({ top: cache, behavior: calme() ? 'auto' : 'smooth' });
 }
 
 function eclater(bouton) {
