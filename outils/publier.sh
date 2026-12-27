@@ -12,6 +12,7 @@ git update-index --add --cacheinfo "100644,$(git hash-object -w "$T/vide"),.noje
 git ls-tree -r main -- index.html style.css sw.js manifest.webmanifest js data icones | git update-index --index-info
 ARBRE=$(git write-tree)
 PARENT=$(git rev-parse -q --verify refs/heads/gh-pages || true)
-C=$(git commit-tree "$ARBRE" ${PARENT:+-p $PARENT} -m "Publication $(git rev-parse --short main)")
+SUITE=(); [[ -n "$PARENT" ]] && SUITE=(-p "$PARENT")
+C=$(git commit-tree "$ARBRE" $SUITE -m "Publication $(git rev-parse --short main)")
 git update-ref refs/heads/gh-pages "$C"
 git push origin main gh-pages
