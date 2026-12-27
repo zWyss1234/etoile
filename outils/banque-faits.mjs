@@ -1,0 +1,22 @@
+// Télécharge depuis Wikidata (CC0) les faits du mode Hard : d'abord les listes, puis les faits. Relançable sans risque.
+// Usage : node outils/banque-faits.mjs <dossier de travail> ; puis node outils/banque.mjs <dossier de travail>/f
+import { writeFileSync, existsSync, readFileSync, mkdirSync } from 'node:fs';
+mkdirSync(process.argv[2], { recursive: true }); process.chdir(process.argv[2]);
+async function sparql(q,essais=3){for(let k=0;;k++){try{const r=await fetch('https://query.wikidata.org/sparql',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded',Accept:'application/sparql-results+json','User-Agent':'quiz-builder/1.0'},body:'query='+encodeURIComponent(q),signal:AbortSignal.timeout(58000)});if(r.status===429||r.status>=500)throw Error('http '+r.status);if(!r.ok)throw Error('bad '+(await r.text()).slice(0,200));return (await r.json()).results.bindings.map(b=>Object.fromEntries(Object.entries(b).map(([k,v])=>[k,v.value.replace('http://www.wikidata.org/entity/','')])))}catch(e){if(k>=essais-1)throw e;await new Promise(s=>setTimeout(s,4000*(k+1)))}}}
+const R =(cls,a,b)=>`SELECT DISTINCT ?x ?n WHERE { ?x wikibase:sitelinks ?n. hint:Prior hint:rangeSafe true. FILTER(?n>=${a} && ?n<${b}) VALUES ?c {${cls.split(' ').map(c=>'wd:'+c).join(' ')}} ?x wdt:P31 ?c. }`;
+const D=(cls,n)=>`SELECT DISTINCT ?x ?n WHERE { VALUES ?c {${cls.split(' ').map(c=>'wd:'+c).join(' ')}} ?x wdt:P31 ?c; wikibase:sitelinks ?n. FILTER(?n>=${n}) }`;
+const L=[['pays',D('Q3624078',90)],['element',D('Q11344',60)],['capitale',`SELECT DISTINCT ?x ?n WHERE { ?p wdt:P31 wd:Q3624078; wdt:P36 ?x. ?x wikibase:sitelinks ?n }`],['ville',R('Q1549591 Q515 Q1637706 Q200250 Q484170 Q747074',130,400)],['tableau',R('Q3305213',30,400)],['tableau2',R('Q3305213',20,30)],['fleuve',R('Q4022 Q55659167',65,400)],['montagne',R('Q8502 Q8072',60,400)],['bataille',R('Q178561 Q188055',38,400)],['dieu',D('Q22989102 Q11688446 Q113103481 Q146083',45)],['ile',R('Q23442',75,400)],['monument',R('Q4989906 Q16970 Q23413 Q16560 Q12518 Q839954 Q33506 Q207694 Q12280 Q570116 Q9259',55,400)],['oeuvre',R('Q7725634 Q47461344 Q8261 Q25379 Q1344 Q49084 Q25372 Q35760',45,400)]].filter(e=>!existsSync(`ids-${e[0]}.json`));
+async function wIds(){let e;while(e=L.shift()){const t=Date.now();try{const r=await sparql(e[1],1);writeFileSync(`ids-${e[0]}.json`,JSON.stringify(r));console.log(e[0],r.length,Date.now()-t,'ms')}catch(x){console.log(e[0],'ECHEC',String(x).slice(0,120),Date.now()-t)}}}
+await Promise.all([wIds(),wIds(),wIds()]);
+
+mkdirSync('f',{recursive:true});
+const P={humain:'P21 P569 P570 P19 P20 P106 P27 P800 P166 P69 P39 P54 P641 P1303 P26 P22 P607 P742 P1477 P119 P463 P101',
+ film:'P57 P161 P577 P495 P136 P166 P840 P86 P144',oeuvre:'P50 P577 P495 P136 P840 P674 P407 P86 P571 P170',tableau:'P170 P276 P195 P571 P180 P186',
+ pays:'P36 P38 P30 P47 P610 P37 P1082 P571 P2046 P206',ville:'P17 P206 P1082 P1376 P30 P571',element:'P246 P1086 P61 P575 P138',fleuve:'P403 P2043 P17 P885 P30',montagne:'P2044 P17 P4552 P30',bataille:'P585 P276 P361 P710 P17 P580 P582',dieu:'P22 P25 P26 P40 P31 P2925 P101',ile:'P17 P2046 P206 P30 P1082',monument:'P17 P131 P84 P571 P1619 P88 P276 P2048'};
+const S={humain:['humain','humain2','humain3'],film:['film'],oeuvre:['roman','oeuvre'],tableau:['tableau','tableau2'],ville:['ville','capitale']};
+const B=[];for(const k in P){const vus=new Set();for(const f of S[k]??[k])if(existsSync(`ids-${f}.json`))for(const o of JSON.parse(readFileSync(`ids-${f}.json`)))if(/^Q\d+$/.test(o.x))vus.add(o.x);const l=[...vus];for(let i=0;i<l.length;i+=150)B.push([k,i,l.slice(i,i+150)])}
+const tot=B.length;let ok=0,ko=0;
+async function w(){let e;while(e=B.shift()){const [k,i,l]=e,v=l.map(x=>'wd:'+x).join(' ');
+ for(const [suf,q] of [['a',`SELECT ?x ?l ?d ?n WHERE { VALUES ?x {${v}} ?x wikibase:sitelinks ?n; rdfs:label ?l. FILTER(lang(?l)="fr") OPTIONAL{?x schema:description ?d. FILTER(lang(?d)="fr")} }`],['b',`SELECT ?x ?p ?v ?l ?n WHERE { VALUES ?x {${v}} VALUES ?p {${P[k].split(' ').map(p=>'wdt:'+p).join(' ')}} ?x ?p ?v. OPTIONAL{?v rdfs:label ?l. FILTER(lang(?l)="fr")} OPTIONAL{?v wikibase:sitelinks ?n} }`]]){
+  const f=`f/${k}-${i}-${suf}.json`;if(existsSync(f))continue;try{writeFileSync(f,JSON.stringify(await sparql(q)));ok++}catch(x){ko++;console.log(f,String(x).slice(0,90))}}}}
+const t=Date.now();await Promise.all([w(),w(),w(),w()]);console.log('lots',tot,'ok',ok,'ko',ko,Math.round((Date.now()-t)/1000)+'s');

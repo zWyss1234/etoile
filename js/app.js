@@ -1,16 +1,17 @@
 import { jourDe, repondre, aspect, compterNuit, serieVisible } from './memoire.js';
 import * as P from './partie.js';
+import * as H from './hard.js';
 import { QUESTIONS, ENIGMES, THEMES, TOUT } from '../data/questions.js';
 import * as stock from './stockage.js';
-import { dessiner, etoilesDe } from './ciel.js';
+import { dessiner, etoilesDe, etoile } from './ciel.js';
 import * as son from './sons.js';
 
-const ecran = document.getElementById('ecran'), feuille = document.getElementById('feuille'), annonce = document.getElementById('annonce');
+const ecran = document.getElementById('ecran'), feuille = document.getElementById('feuille'), annonce = document.getElementById('annonce'), maree = document.getElementById('maree');
 let etat = stock.charger();
 let partie = null;   // Nuit ou Ascension libre en cours
 let suite = 0;       // bonnes réponses d'affilée, pour la hauteur du son
 let arreter = null;  // coupe le chrono en cours
-let vueCiel = false;
+let vueCiel = false, themeVu = null;
 son.reglage.actif = etat.reglages.sons;
 
 const aujourdhui = () => jourDe(new Date());
@@ -19,9 +20,21 @@ const lenteur = () => (etat.reglages.lent ? 2 : 1);
 const s = (n, un, des = un + 's') => `${n} ${n > 1 ? des : un}`;
 const txt = (t) => t.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/'/g, '’').replace(/ ([?!:;»%])/g, '\u00a0$1').replace(/« /g, '«\u00a0');
 const dire = (t) => { annonce.textContent = ''; setTimeout(() => { annonce.textContent = t; }, 60); };
+const trace = (d) => `<svg class="trace" viewBox="0 0 24 24" aria-hidden="true"><path d="${d}"/></svg>`;
+const croix = trace('M6 6l12 12M18 6L6 18'), coche = trace('M5 12.5l4.6 4.6L19 7.5');
 
-function afficher(html, classe) {
-  arreter?.(); arreter = null; vueCiel = false;
+/** La couleur du thème remplit la page, et les barres de Safari suivent. */
+function teinter(fond) {
+  document.body.style.removeProperty('--fond'); document.body.classList.remove('suit');
+  document.body.dataset.fond = fond;
+  document.querySelector('meta[name=theme-color]').content = COULEURS[fond];
+}
+const COULEURS = { histoire: '#8b2573', geo: '#0b6e4b', sciences: '#2443c4', arts: '#a8281c', scene: '#ad4306', monde: '#0a6680', rallumer: '#5a2cb4', duel: '#b8174f', ascension: '#0a56b8', hard: '#ffc21a' };
+const monter = (r) => { maree.style.transform = `scaleY(${r})`; };
+
+function afficher(html, classe, fond) {
+  arreter?.(); arreter = null; vueCiel = false; monter(0);
+  teinter(fond);
   ecran.className = classe; ecran.innerHTML = html; scrollTo(0, 0);
   ecran.querySelector('[data-titre]')?.focus({ preventScroll: true });
 }
@@ -42,75 +55,91 @@ function chrono(secondes, surTic, surFin) {
 const stopChrono = () => { arreter?.(); arreter = null; };
 
 /* ---------- Ciel ---------- */
+const NOMS = Object.keys(THEMES);
 function ciel() {
   const j = aujourdhui(), serie = serieVisible(etat, j), n = etat.nuit;
   const finie = n?.jour === j && n.etape === 'fini', enCours = n?.jour === j && !finie;
-  const ids = [...TOUT.keys()], lumieres = ids.filter((id) => ['allumee', 'pale'].includes(aspect(etat, id, j))).length;
-  const pales = ids.filter((id) => aspect(etat, id, j) === 'pale').length;
+  const ids = [...TOUT.keys()], allumee = (id) => ['allumee', 'pale'].includes(aspect(etat, id, j));
+  const lumieres = ids.filter(allumee).length, pales = ids.filter((id) => aspect(etat, id, j) === 'pale').length;
   const demain = ids.filter((id) => id in etat.etoiles && etat.etoiles[id].du <= j + 1).length;
   let message;
-  if (!etat.nuits && !enCours) message = 'Ton ciel est encore vide. Chaque bonne réponse y allume une étoile.';
+  if (!etat.nuits && !enCours) message = 'Six questions, deux duels, une ascension. Chaque bonne réponse allume une étoile.';
   else if (finie) message = demain ? `Nuit terminée. Demain, ${s(demain, 'étoile')} à rallumer.` : 'Nuit terminée. À demain.';
-  else if (pales) message = `${s(pales, 'étoile')} ${pales > 1 ? 'pâlissent' : 'pâlit'} dans ton ciel.`;
+  else if (pales) message = `${s(pales, 'étoile')} ${pales > 1 ? 'pâlissent' : 'pâlit'}. Ce soir, on rallume.`;
   else message = 'Trois manches, cinq minutes.';
-  const libre = P.libreOuvert(etat);
+  const h = etat.hard, hard = `<button class="principal vers-hard" id="hard"><b>Mode Hard</b><span>${h.partie ? 'Partie en cours' : h.record ? `Record ${h.record}` : 'Sans fin'}</span></button>`;
+  themeVu ??= NOMS.find((t) => etoilesDe(t).some((q) => allumee(q.id))) ?? NOMS[0];
   afficher(`
-    <header class="tete">
-      <h1 data-titre tabindex="-1">Étoile</h1>
-      <button class="rond" id="reglages" aria-label="Réglages"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h9m5 0h2M4 17h2m5 0h9"/><circle cx="15.5" cy="7" r="2.3"/><circle cx="8.5" cy="17" r="2.3"/></svg></button>
-    </header>
-    <p class="chiffres"><span><b>${lumieres}</b> ${lumieres > 1 ? 'étoiles' : 'étoile'}</span><span><b>${serie}</b> ${serie > 1 ? 'nuits' : 'nuit'} de suite</span><span>Record <b>${etat.record}</b></span></p>
+    <header class="tete"><h1 data-titre tabindex="-1">Étoile</h1>
+      <button class="rond" id="reglages" aria-label="Réglages">${trace('M4 7h7m6 0h3M4 17h3m6 0h7M14 4.8v4.4M10 14.8v4.4')}</button></header>
+    <p class="chiffres"><span>${s(lumieres, 'étoile')}</span><span>${serie} ${serie > 1 ? 'nuits' : 'nuit'} de suite</span>${etat.record ? `<span>Étage ${etat.record}</span>` : ''}</p>
     ${stock.enregistre ? '' : '<p class="alerte">Cet appareil ne garde pas ta progression. Quitte la navigation privée pour la conserver.</p>'}
-    <div class="voute">${Object.entries(THEMES).map(([t, nom]) => {
-      const l = etoilesDe(t), k = l.filter((q) => ['allumee', 'pale'].includes(aspect(etat, q.id, j))).length;
-      return `<button class="theme" data-theme="${t}" aria-label="${nom}, ${k} sur ${l.length}">${dessiner(etat, t, j)}<span class="nom">${nom}</span><span class="compte">${k} / ${l.length}</span></button>`;
+    <div class="galerie">${NOMS.map((t) => {
+      const l = etoilesDe(t), k = l.filter((q) => allumee(q.id)).length;
+      return `<button class="toile" data-theme="${t}">${dessiner(etat, t, j)}<span class="nom">${THEMES[t]}</span><span class="compte">${k} ${k > 1 ? 'étoiles' : 'étoile'} sur ${l.length}</span></button>`;
     }).join('')}</div>
+    <nav class="points" aria-label="Thèmes">${NOMS.map((t) => `<button data-vers="${t}" aria-label="${THEMES[t]}"><i></i></button>`).join('')}</nav>
     <footer class="bas"><p>${message}</p>
-      ${finie ? (libre ? '<button class="principal" id="libre">Rejouer l’Ascension</button>' : '')
-        : `<button class="principal" id="jouer">${enCours ? 'Reprendre la Nuit' : 'Jouer la Nuit'}</button>`}
-    </footer>`, 'ciel');
+      ${finie ? `${hard}<button class="second" id="libre">Rejouer l’Ascension</button>` : `<button class="principal" id="jouer">${enCours ? 'Reprendre la Nuit' : 'Jouer la Nuit'}</button>${hard}`}
+    </footer>`, 'ciel', themeVu);
   vueCiel = true;
+  galerie();
   surClic('#jouer', () => {
     if (!enCours) { etat.nuit = P.creerNuit(etat, QUESTIONS, ENIGMES, aujourdhui()); stock.sauver(etat); }
     partie = etat.nuit; suite = 0; intro();
   });
   surClic('#libre', () => { partie = P.creerLibre(aujourdhui()); suite = 0; intro(); });
+  surClic('#hard', introHard);
   surClic('#reglages', reglages);
-  ecran.querySelectorAll('.theme').forEach((b) => b.addEventListener('click', () => constellation(b.dataset.theme)));
+  ecran.querySelectorAll('.toile').forEach((b) => b.addEventListener('click', () => constellation(b.dataset.theme)));
+}
+/** La couleur du ciel suit le doigt d'un thème à l'autre. */
+function galerie() {
+  const g = ecran.querySelector('.galerie'), points = [...ecran.querySelectorAll('.points button')];
+  const marquer = () => points.forEach((b) => b.setAttribute('aria-current', b.dataset.vers === themeVu));
+  g.scrollLeft = NOMS.indexOf(themeVu) * g.clientWidth; marquer();
+  g.addEventListener('scroll', () => {
+    const x = Math.min(Math.max(g.scrollLeft / g.clientWidth, 0), NOMS.length - 1), i = Math.floor(x), reste = x - i;
+    const proche = NOMS[Math.round(x)];
+    if (proche !== themeVu) { themeVu = proche; marquer(); }
+    if (reste < 0.005 || reste > 0.995) return teinter(themeVu);
+    document.body.classList.add('suit');
+    document.body.style.setProperty('--fond', `color-mix(in oklab, ${COULEURS[NOMS[i + 1]]} ${(reste * 100).toFixed(1)}%, ${COULEURS[NOMS[i]]})`);
+  }, { passive: true });
+  points.forEach((b, i) => b.addEventListener('click', () => g.scrollTo({ left: i * g.clientWidth, behavior: calme() ? 'auto' : 'smooth' })));
 }
 
 /* ---------- Manches ---------- */
 const MANCHES = {
   rallumer: ['Rallumer', 'Six questions, sans chrono. Prends ton temps.'],
-  duel: ['Duel', 'Les indices tombent un par un. Touche « Je sais » le plus tôt possible.'],
+  duel: ['Duel', 'Les indices tombent un par un. Buzze le plus tôt possible.'],
   ascension: ['Ascension', 'Une question par étage, de plus en plus dure. Trois erreurs et tu redescends.'],
 };
 const etapeDe = () => (partie.libre ? 'ascension' : partie.etape);
+const affiche = (mot, haut, texte, bas = '') => `${etoile('astre-geant')}<button class="rond" id="quitter" aria-label="Revenir au ciel">${croix}</button>
+  <div class="centre"><p class="petit">${haut}</p><h1 data-titre tabindex="-1" style="--long:${mot.length}">${mot}</h1><p>${txt(texte)}</p>${bas ? `<p class="petit">${bas}</p>` : ''}</div>`;
 
 function intro() {
   const e = etapeDe();
   if (e === 'fini') return bilan();
-  const num = Object.keys(MANCHES).indexOf(e) + 1;
-  afficher(`<button class="rond fermer" id="quitter" aria-label="Revenir au ciel">${croix}</button>
-    <div class="centre"><p class="petit">${partie.libre ? 'Jeu libre' : `Manche ${num} sur 3`}</p><h1 data-titre tabindex="-1">${MANCHES[e][0]}</h1><p>${txt(partie.libre ? 'Seulement des questions que tu as déjà vues. Trois erreurs et tu redescends.' : MANCHES[e][1])}</p>
-    ${e === 'ascension' && !partie.libre && etat.record ? `<p class="petit">Ton record : étage ${etat.record}</p>` : ''}</div>
-    <footer class="bas"><button class="principal" id="go">C’est parti</button></footer>`, 'intro');
+  afficher(`${affiche(MANCHES[e][0], partie.libre ? 'Jeu libre' : `Manche ${Object.keys(MANCHES).indexOf(e) + 1} sur 3`,
+    partie.libre ? 'Seulement des questions que tu as déjà vues. Trois erreurs et tu redescends.' : MANCHES[e][1],
+    e === 'ascension' && !partie.libre && etat.record ? `Ton record : étage ${etat.record}` : '')}
+    <footer class="bas"><button class="principal" id="go">C’est parti</button></footer>`, 'intro', e);
   surClic('#go', suivante); surClic('#quitter', ciel);
 }
-const croix = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>';
-
 function suivante() {
   const e = etapeDe();
   if (e === 'rallumer') {
-    if (partie.i < partie.rallumer.length) return poser(TOUT.get(partie.rallumer[partie.i]));
+    if (partie.i < partie.rallumer.length) return poserNuit(TOUT.get(partie.rallumer[partie.i]));
     return changer('duel');
   }
   if (e === 'duel') {
-    if (partie.i < partie.duels.length) return duel(TOUT.get(partie.duels[partie.i]));
+    if (partie.i < partie.duels.length) return duelNuit(TOUT.get(partie.duels[partie.i]));
     return changer('ascension');
   }
   const fin = P.finAscension(partie), q = fin ? null : P.questionAscension(etat, QUESTIONS, partie, partie.jour);
-  if (q) return poser(q, 20 * lenteur());
+  if (q) return poserNuit(q, 20 * lenteur());
   finir();
 }
 function changer(etape) { partie.etape = etape; partie.i = 0; suite = 0; stock.sauver(etat); intro(); }
@@ -123,16 +152,13 @@ function finir() {
   stock.sauver(etat); son.final(); bilan();
 }
 
-function barre() {
+const vies = (perdues, total) => `<span class="vies" role="img" aria-label="${s(total - perdues, 'vie')}">${Array.from({ length: total }, (_, i) => etoile(i < total - perdues ? '' : 'perdue')).join('')}</span>`;
+const barre = (milieu) => `<header class="barre"><button class="rond" id="quitter" aria-label="Quitter, ta partie est gardée">${croix}</button>${milieu}</header>`;
+function barreNuit() {
   const e = etapeDe();
-  let milieu;
-  if (e === 'ascension') {
-    milieu = `<span class="etage">Étage ${partie.etage + 1}</span><span class="vies" role="img" aria-label="${s(P.VIES - partie.erreurs, 'vie')}">${Array.from({ length: P.VIES }, (_, i) => `<i class="${i < P.VIES - partie.erreurs ? '' : 'perdue'}"></i>`).join('')}</span>`;
-  } else {
-    const n = e === 'duel' ? partie.duels.length : partie.rallumer.length;
-    milieu = `<span class="pas" role="img" aria-label="Question ${partie.i + 1} sur ${n}">${Array.from({ length: n }, (_, i) => `<i class="${i < partie.i ? 'fait' : i === partie.i ? 'ici' : ''}"></i>`).join('')}</span>`;
-  }
-  return `<header class="barre"><button class="rond" id="quitter" aria-label="Quitter, ta partie est gardée">${croix}</button>${milieu}</header>`;
+  if (e === 'ascension') return barre(`<span class="etage">Étage ${partie.etage + 1}</span>${vies(partie.erreurs, P.VIES)}`);
+  const n = e === 'duel' ? partie.duels.length : partie.rallumer.length;
+  return barre(`<span class="pas" role="img" aria-label="Question ${partie.i + 1} sur ${n}">${Array.from({ length: n }, (_, i) => `<i class="${i < partie.i ? 'fait' : i === partie.i ? 'ici' : ''}"></i>`).join('')}</span>`);
 }
 const lireReponse = (b) => b.dataset.r;
 function preparerReponses(q, zone, f) {
@@ -141,47 +167,46 @@ function preparerReponses(q, zone, f) {
   zone.querySelectorAll('button').forEach((b, i) => { b.dataset.r = choix[i]; b.addEventListener('click', () => f(b), { once: true }); });
 }
 
-function poser(q, secondes = 0) {
-  const connue = q.id in etat.etoiles;
-  afficher(`${barre()}<div class="jeu"><p class="theme-q">${THEMES[q.theme]}${connue ? ', déjà vue' : ''}</p>
-    ${secondes ? '<div class="temps"><i></i></div>' : ''}
-    <h2 data-titre tabindex="-1">${txt(q.question)}</h2><div class="reponses"></div></div>`, 'partie');
-  surClic('#quitter', ciel);
-  preparerReponses(q, ecran.querySelector('.reponses'), (b) => valider(q, b, 2));
-  if (secondes) {
-    const t = ecran.querySelector('.temps i');
-    chrono(secondes, (r) => { t.style.transform = `scaleX(${r})`; t.classList.toggle('presse', r < 0.25); }, () => valider(q, null, 2));
-  }
+/** Question directe. repondu(bouton ou null) est appelé une seule fois. */
+function poser(q, { tete, legende, fond, secondes = 0, repondu, quitter }) {
+  const long = q.question.length;
+  afficher(`${tete}<div class="jeu"><p class="theme-q">${legende}</p>
+    <h2 class="${long > 75 ? 'long' : long > 46 ? 'moyen' : ''}" data-titre tabindex="-1">${txt(q.question)}</h2><div class="reponses"></div></div>`, 'partie', fond);
+  surClic('#quitter', quitter);
+  preparerReponses(q, ecran.querySelector('.reponses'), repondu);
+  if (secondes) chrono(secondes, (r) => monter(1 - r), () => repondu(null));
 }
-
-function duel(q) {
-  afficher(`${barre()}<div class="jeu"><p class="theme-q">${THEMES[q.theme]}</p><div class="temps"><i></i></div>
-    <h2 data-titre tabindex="-1">Qui suis-je ?</h2><ol class="indices"></ol><div class="reponses deux"></div></div>
-    <footer class="bas"><button class="principal" id="sais">Je sais</button></footer>`, 'partie');
-  surClic('#quitter', ciel);
-  const liste = ecran.querySelector('.indices'), t = ecran.querySelector('.temps i');
-  const tic = (r) => { t.style.transform = `scaleX(${r})`; };
+/** Quatre indices, du plus dur au plus facile, puis un choix en temps limité. repondu(bouton ou null, valeur de 4 à 1). */
+function portrait(q, { tete, legende, fond, secondes, choix = 5, repondu, quitter }) {
+  afficher(`${tete}<div class="jeu"><p class="theme-q">${legende}</p><h2 class="invisible" data-titre tabindex="-1">Qui suis-je ?</h2>
+    <ol class="indices"></ol><div class="reponses deux"><p class="valeur" style="grid-column:1/-1;justify-self:center"></p><button class="buzzer" style="grid-column:1/-1" id="sais">Je<br>sais</button></div></div>`, 'partie', fond);
+  surClic('#quitter', quitter);
+  const liste = ecran.querySelector('.indices'), zone = ecran.querySelector('.reponses');
   let n = 0;
   const choisir = () => {
-    stopChrono();
-    const eclat = 5 - n;
-    ecran.querySelector('.bas').remove();
-    preparerReponses(q, ecran.querySelector('.reponses'), (b) => valider(q, b, eclat));
-    ecran.querySelector('.reponses').scrollIntoView({ block: 'nearest' });
-    t.classList.add('presse');
-    chrono(5 * lenteur(), tic, () => valider(q, null, eclat));
+    stopChrono(); son.buzz();
+    const valeur = 5 - n;
+    ecran.classList.add('choix');
+    preparerReponses(q, zone, (b) => repondu(b, valeur));
+    zone.scrollIntoView({ block: 'nearest' });
+    chrono(choix * lenteur(), (r) => monter(1 - r), () => repondu(null, valeur));
   };
   const indice = () => {
-    const li = document.createElement('li'); li.innerHTML = txt(q.indices[n++]); liste.append(li);
+    liste.querySelector('.grand')?.classList.remove('grand');
+    const li = document.createElement('li'); li.className = 'grand'; li.innerHTML = txt(q.indices[n++]); liste.append(li);
     if (n > 1) son.indice();
     dire(li.textContent);
-    chrono((n < 4 ? 5 : 8) * lenteur(), tic, n < 4 ? indice : choisir);
+    ecran.querySelector('.valeur').innerHTML = `<b>${5 - n}</b> ${n < 4 ? 'points' : 'point'}`;
+    chrono((n < 4 ? secondes : secondes * 1.5) * lenteur(), (r) => monter(1 - r), n < 4 ? indice : choisir);
   };
   surClic('#sais', choisir); indice();
 }
 
+const poserNuit = (q, secondes) => poser(q, { tete: barreNuit(), legende: THEMES[q.theme] + (q.id in etat.etoiles ? ', déjà vue' : ''), fond: q.theme, secondes, repondu: (b) => valider(q, b, 2), quitter: ciel });
+const duelNuit = (q) => portrait(q, { tete: barreNuit(), legende: `${THEMES[q.theme]}. Qui suis-je ?`, fond: q.theme, secondes: 5, repondu: (b, v) => valider(q, b, v), quitter: ciel });
+
+const VERDICTS = ['', 'Trouvé au dernier indice.', 'Bien vu.', 'Très fort.', 'Dès le premier indice !'];
 function valider(q, bouton, eclat) {
-  stopChrono();
   const juste = bouton !== null && lireReponse(bouton) === q.bonne, j = partie.jour, avant = aspect(etat, q.id, j), e = etapeDe();
   if (e === 'ascension') { if (avant === 'inconnue') partie.neuves++; partie.utilisees.push(q.id); }
   repondre(etat, q.id, juste, j, eclat);
@@ -189,46 +214,115 @@ function valider(q, bouton, eclat) {
   if (!juste && !partie.apprises.includes(q.id)) partie.apprises.push(q.id);
   if (e === 'ascension') { if (juste) partie.etage++; else partie.erreurs++; } else partie.i++;
   stock.sauver(etat);
+  const verdict = juste ? (q.indices ? VERDICTS[eclat] : 'Bonne réponse.') : `${bouton ? 'Raté' : 'Temps écoulé'}. C’était : ${q.bonne}.`;
+  reveler(q, bouton, juste, verdict, q.explication, partie.erreurs, suivante);
+}
 
-  ecran.querySelectorAll('.reponse').forEach((b) => {
+/** Montre la bonne réponse, puis l'explication. */
+function reveler(q, bouton, juste, verdict, explication, erreurs, apres) {
+  stopChrono();
+  const boutons = [...ecran.querySelectorAll('.reponse')], avant = new Map(boutons.map((b) => [b, b.getBoundingClientRect()]));
+  boutons.forEach((b) => {
     b.disabled = true;
     const r = lireReponse(b);
-    if (r === q.bonne) b.classList.add('bonne'); else if (b === bouton) b.classList.add('fausse'); else b.classList.add('eteinte');
+    if (r === q.bonne) { b.classList.add('bonne'); b.insertAdjacentHTML('beforeend', coche); } else if (b === bouton) { b.classList.add('fausse'); b.insertAdjacentHTML('beforeend', croix); } else b.classList.add('eteinte');
   });
-  if (juste) { son.juste(suite++); eclater(bouton); navigator.vibrate?.(12); } else { son.faux(); suite = 0; navigator.vibrate?.([20, 40, 20]); }
-  ecran.querySelectorAll('.vies i').forEach((v, i) => v.classList.toggle('perdue', i >= P.VIES - partie.erreurs));
-  const verdict = juste ? (q.indices ? ['', 'Trouvé au dernier indice.', 'Bien vu.', 'Très fort.', 'Dès le premier indice !'][eclat] : 'Bonne réponse.') : `${bouton ? 'Raté' : 'Temps écoulé'}. C’était : ${q.bonne}.`;
+  if (juste) { son.juste(suite++); navigator.vibrate?.(12); } else { son.faux(); suite = 0; navigator.vibrate?.([20, 40, 20]); }
+  ecran.querySelectorAll('.vies svg').forEach((v, i, l) => v.classList.toggle('perdue', i >= l.length - erreurs));
+  const vus = ecran.querySelectorAll('.indices li').length; // les indices qu'on n'a pas attendus, pour apprendre
+  if (q.indices) ecran.querySelector('.indices').insertAdjacentHTML('beforeend', q.indices.slice(vus).map((t) => `<li class="apres">${txt(t)}</li>`).join(''));
   const bas = document.createElement('footer');
-  bas.className = 'bas explication';
-  bas.innerHTML = `<p><b>${txt(verdict)}</b> ${txt(q.explication)}</p><button class="principal">Continuer</button>`;
-  ecran.append(bas); dire(`${verdict} ${q.explication}`);
+  bas.className = 'explication';
+  bas.innerHTML = `<p><b>${txt(verdict)}</b> ${txt(explication)}</p><button class="principal">Continuer</button>`;
+  ecran.append(bas); dire(`${verdict} ${explication}`);
   // Laisse un instant pour ne pas valider par erreur avec le même geste
-  const c = bas.querySelector('button'); setTimeout(() => c.addEventListener('click', suivante, { once: true }), 250);
+  const c = bas.querySelector('button'); setTimeout(() => c.addEventListener('click', apres, { once: true }), 250);
   // L'explication ne doit pas cacher la bonne réponse
-  const cache = ecran.querySelector('.bonne').getBoundingClientRect().bottom - (innerHeight - bas.offsetHeight) - 4;
-  if (cache > 0) scrollBy({ top: cache, behavior: calme() ? 'auto' : 'smooth' });
+  const cache = ecran.querySelector('.bonne').getBoundingClientRect().bottom - (innerHeight - bas.offsetHeight) + 14;
+  if (cache > 0) scrollBy({ top: cache, behavior: 'instant' });
+  if (!calme()) boutons.forEach((b) => { // les réponses restantes glissent depuis leur place
+    const a = avant.get(b), z = b.getBoundingClientRect();
+    if (z.height) b.animate([{ transform: `translate(${a.left - z.left}px, ${a.top - z.top}px)` }, { transform: 'none' }], { duration: 480, easing: 'cubic-bezier(.16,1,.3,1)' });
+  });
+  if (juste) eclater(bouton);
 }
 
 function eclater(bouton) {
   if (calme()) return;
-  for (let i = 0; i < 10; i++) {
-    const p = document.createElement('i'); p.className = 'grain'; bouton.append(p);
-    const a = (i / 10) * Math.PI * 2, d = 40 + (i % 3) * 22;
-    p.animate([{ transform: 'translate(0,0) scale(1)', opacity: 1 }, { transform: `translate(${Math.cos(a) * d * 1.8}px,${Math.sin(a) * d}px) scale(.2)`, opacity: 0 }],
-      { duration: 520, easing: 'cubic-bezier(.16,1,.3,1)' }).onfinish = () => p.remove();
+  for (let i = 0; i < 9; i++) {
+    bouton.insertAdjacentHTML('beforeend', etoile('grain'));
+    const p = bouton.lastElementChild, a = (i / 9) * Math.PI * 2 - 1.5, d = 70 + (i % 3) * 30;
+    p.animate([{ transform: 'scale(.3)', opacity: 1 }, { transform: `translate(${Math.cos(a) * d * 1.5}px,${Math.sin(a) * d}px) scale(${0.7 + (i % 3) * 0.4}) rotate(${i * 50 - 200}deg)`, opacity: 1, offset: 0.7 }, { transform: `translate(${Math.cos(a) * d * 1.6}px,${Math.sin(a) * d * 1.1 + 14}px) scale(0) rotate(${i * 60 - 200}deg)`, opacity: 1 }],
+      { duration: 900, easing: 'cubic-bezier(.16,1,.3,1)' }).onfinish = () => p.remove();
   }
 }
 
 /* ---------- Bilan ---------- */
+const wiki = (titre) => `https://fr.wikipedia.org/wiki/${encodeURIComponent(titre.replace(/ /g, '_'))}`;
+const lien = (url) => `<a href="${url}" target="_blank" rel="noopener">Lire sur Wikipédia</a>`;
 function bilan() {
-  const p = partie, j = p.jour, touches = Object.keys(THEMES).filter((t) => p.gagnees.some((id) => TOUT.get(id).theme === t));
+  const p = partie, j = p.jour, touches = NOMS.filter((t) => p.gagnees.some((id) => TOUT.get(id).theme === t));
   const titre = p.libre ? `Étage ${p.etage}` : p.gagnees.length ? `${s(p.gagnees.length, 'étoile')} ${p.gagnees.length > 1 ? 'allumées' : 'allumée'}` : 'Nuit terminée';
   const fin = p.libre ? (P.finAscension(p) ? 'Trois erreurs, tu redescends. Tu peux recommencer.' : 'Tu as revu toutes les questions que tu connais.') : P.finAscension(p) === 'sommet' ? 'Tu as atteint le sommet de la Nuit.' : p.battu ? `Nouveau record : étage ${p.etage}.` : `Ascension : étage ${p.etage}. Record : ${etat.record}.`;
   afficher(`<div class="jeu bilan"><h1 data-titre tabindex="-1">${titre}</h1><p>${fin}${p.libre || etat.serie.n < 2 ? '' : ` ${etat.serie.n} nuits de suite.`}</p>
-    <div class="voute">${touches.map((t) => `<div class="theme">${dessiner(etat, t, j, { nouvelles: p.gagnees })}<span class="nom">${THEMES[t]}</span></div>`).join('')}</div>
-    ${p.apprises.length ? `<h2>Ce que tu as appris</h2><ul class="appris">${p.apprises.map((id) => { const q = TOUT.get(id); return `<li><b>${txt(q.bonne)}</b><span>${txt(q.indices ? q.indices[3] : q.question)}</span><span>${txt(q.explication)}</span></li>`; }).join('')}</ul>` : '<p>Aucune erreur. Rien ne t’a échappé.</p>'}</div>
-    <footer class="bas"><button class="principal" id="retour">Voir mon ciel</button></footer>`, 'fin');
-  surClic('#retour', () => { partie = null; ciel(); });
+    ${touches.length ? `<div class="voute">${touches.map((t) => `<div>${dessiner(etat, t, j, { nouvelles: p.gagnees })}${THEMES[t]}</div>`).join('')}</div>` : ''}
+    ${p.apprises.length ? `<section class="lecon"><h2>Ce que tu as appris</h2><ul class="appris">${p.apprises.map((id) => { const q = TOUT.get(id); return `<li><b>${txt(q.bonne)}</b><span>${txt(q.indices ? q.indices[3] : q.question)}</span><span>${txt(q.explication)}</span></li>`; }).join('')}</ul></section>` : '<p>Aucune erreur. Rien ne t’a échappé.</p>'}</div>
+    <footer class="bas"><button class="principal" id="retour">Voir mon ciel</button></footer>`, 'fin', 'rallumer');
+  surClic('#retour', () => { if (touches.length) themeVu = touches[0]; partie = null; ciel(); });
+}
+
+/* ---------- Mode Hard ---------- */
+let banque = null;
+async function chargerBanque() {
+  if (banque) return banque;
+  const r = await fetch('data/banque.json');
+  if (!r.ok) throw new Error('banque absente');
+  return (banque = await r.json());
+}
+function introHard() {
+  const h = etat.hard;
+  afficher(`${affiche('Hard', 'Sans fin', 'Des milliers de portraits, quatre indices, du plus dur au plus facile. Buzze tôt pour marquer 4 points. Le rythme accélère. Trois erreurs et c’est fini.',
+    h.record ? `Ton record : ${s(h.record, 'point')}` : '')}
+    <footer class="bas"><button class="principal" id="go">${h.partie ? `Reprendre à ${s(h.partie.score, 'point')}` : 'C’est parti'}</button></footer>`, 'intro', 'hard');
+  surClic('#quitter', ciel);
+  const go = ecran.querySelector('#go');
+  chargerBanque().catch(() => {}); // prend de l'avance
+  go.addEventListener('click', async () => {
+    go.disabled = true;
+    try { await chargerBanque(); } catch {
+      if (go.isConnected) { go.disabled = false; go.textContent = 'Réessayer'; dire('Les questions n’ont pas pu être chargées.'); ecran.querySelector('.centre').insertAdjacentHTML('beforeend', ecran.querySelector('.alerte') ? '' : '<p class="alerte">Les questions n’ont pas pu être chargées. Vérifie ta connexion : ce n’est nécessaire que la première fois.</p>'); }
+      return;
+    }
+    if (!go.isConnected) return;
+    h.partie ??= H.partieNeuve(); suite = 0; stock.sauver(etat); suivanteHard();
+  });
+}
+function suivanteHard() {
+  const h = etat.hard, p = h.partie;
+  const q = H.questionHard(h, banque), t = H.rythme(p.n);
+  const tete = barre(`<span class="etage">${s(p.score, 'point')}</span>${vies(p.erreurs, H.VIES_HARD)}`);
+  const commun = { tete, fond: 'hard', quitter: () => { stock.sauver(etat); ciel(); } };
+  if (q.indices) portrait(q, { ...commun, legende: 'Qui suis-je ?', secondes: t, repondu: (b, v) => validerHard(q, b, v) });
+  else poser(q, { ...commun, legende: 'Question éclair, 2 points', secondes: (t + 4) * lenteur(), repondu: (b) => validerHard(q, b, 2) });
+}
+function validerHard(q, bouton, valeur) {
+  const h = etat.hard, juste = bouton !== null && lireReponse(bouton) === q.bonne, p = H.repondreHard(h, q, juste, valeur);
+  const prime = juste && p.serie % 5 === 0;
+  const verdict = juste ? `+${valeur + (prime ? 5 : 0)}. ${prime ? `${p.serie} de suite !` : q.indices ? VERDICTS[valeur] : 'Bonne réponse.'}` : `${bouton ? 'Raté' : 'Temps écoulé'}. C’était : ${q.bonne}.`;
+  const compteur = ecran.querySelector('.etage'); if (compteur) compteur.textContent = s(p.score, 'point');
+  const fini = H.finiHard(p) ? { ...p } : null;
+  if (fini) fini.battu = H.cloreHard(h);
+  stock.sauver(etat);
+  reveler(q, bouton, juste, verdict, `${q.fiche.qui[0].toUpperCase()}${q.fiche.qui.slice(1)}.`.replace('..', '.'), p.erreurs, fini ? () => bilanHard(fini) : suivanteHard);
+}
+function bilanHard(p) {
+  son.final();
+  afficher(`<div class="jeu bilan"><h1 data-titre tabindex="-1">${s(p.score, 'point')}</h1>
+    <p>${p.battu ? 'Nouveau record.' : `Record : ${etat.hard.record}.`} ${s(p.justes, 'bonne réponse', 'bonnes réponses')}, ${p.mieux} d’affilée au mieux.</p>
+    <section class="lecon"><h2>Tes trois erreurs</h2><ul class="appris">${p.rates.map(([id, nom, qui]) => `<li><b>${txt(nom)}</b><span>${txt(qui)}</span>${lien(`https://www.wikidata.org/wiki/Special:GoToLinkedPage/frwiki/${id}`)}</li>`).join('')}</ul></section></div>
+    <footer class="bas"><button class="principal" id="encore">Rejouer</button><button class="second" id="retour">Voir mon ciel</button></footer>`, 'fin', 'hard');
+  surClic('#encore', () => { etat.hard.partie = H.partieNeuve(); suite = 0; stock.sauver(etat); suivanteHard(); });
+  surClic('#retour', ciel);
 }
 
 /* ---------- Feuilles ---------- */
@@ -243,9 +337,9 @@ feuille.addEventListener('click', (e) => { if (e.target === feuille) feuille.clo
 const LIBELLES = { allumee: 'Allumée', pale: 'Pâlit', ratee: 'À reconquérir' };
 function constellation(t) {
   const j = aujourdhui(), l = etoilesDe(t), vues = l.filter((q) => q.id in etat.etoiles);
-  ouvrir(`<h2 id="feuille-titre" data-titre tabindex="-1" autofocus>${THEMES[t]}</h2>${dessiner(etat, t, j, { boutons: true })}
+  ouvrir(`<h2 id="feuille-titre" data-titre tabindex="-1" autofocus>${THEMES[t]}</h2><div class="vitrine">${dessiner(etat, t, j, { boutons: true })}</div>
     <p class="petit">${vues.length ? `${s(vues.length, 'étoile découverte', 'étoiles découvertes')} sur ${l.length}. Touche une étoile pour la revoir.` : 'Aucune étoile découverte ici pour l’instant.'}</p>
-    ${vues.map((q) => { const a = aspect(etat, q.id, j); return `<details class="fiche" id="f-${q.id}"><summary><span class="point ${a}"></span><span>${txt(q.indices ? q.indices[3] : q.question)}</span><em>${LIBELLES[a]}</em></summary><p><b>${txt(q.bonne)}</b></p><p>${txt(q.explication)}</p><p><a href="https://fr.wikipedia.org/wiki/${encodeURIComponent(q.source.replace(/ /g, '_'))}" target="_blank" rel="noopener">En savoir plus sur Wikipédia</a></p></details>`; }).join('')}`);
+    ${vues.map((q) => { const a = aspect(etat, q.id, j); return `<details class="fiche" id="f-${q.id}"><summary>${etoile(`point ${a}`)}<span>${txt(q.indices ? q.indices[3] : q.question)}<em>${LIBELLES[a]}</em></span></summary><p><b>${txt(q.bonne)}</b></p><p>${txt(q.explication)}</p><p>${lien(wiki(q.source))}</p></details>`; }).join('')}`);
   feuille.querySelectorAll('[data-etoile]').forEach((g) => g.addEventListener('click', () => {
     const f = feuille.querySelector(`#f-${g.dataset.etoile}`);
     f.open = true; f.scrollIntoView({ block: 'center', behavior: calme() ? 'auto' : 'smooth' });
@@ -261,7 +355,7 @@ function reglages() {
     <button class="second" id="copier">Copier ma sauvegarde</button>
     <label class="champ"><span>Reprendre une sauvegarde</span><textarea id="collage" rows="3" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="Colle ici ta copie"></textarea></label>
     <div id="suite-import"></div>
-    <p class="petit">Jeu personnel, inspiré des soirées de culture générale du streamer Étoiles. Sans lien officiel avec lui. Aucun compte, aucun suivi : rien ne quitte ton appareil.</p>`);
+    <p class="petit">Jeu personnel, inspiré des soirées de culture générale du streamer Étoiles. Sans lien officiel avec lui. Aucun compte, aucun suivi : rien ne quitte ton appareil. Mode Hard : faits issus de Wikidata, données libres (CC0).</p>`);
   const $ = (x) => feuille.querySelector(x);
   $('#r-sons').addEventListener('change', (e) => { etat.reglages.sons = son.reglage.actif = e.target.checked; stock.sauver(etat); son.juste(0); });
   $('#r-lent').addEventListener('change', (e) => { etat.reglages.lent = e.target.checked; stock.sauver(etat); });
@@ -280,4 +374,8 @@ function reglages() {
 
 document.addEventListener('visibilitychange', () => { if (!document.hidden && vueCiel && !feuille.open) ciel(); });
 ciel();
-if ('serviceWorker' in navigator && !new URLSearchParams(location.search).has('dev')) navigator.serviceWorker.register('sw.js').catch(() => {});
+if ('serviceWorker' in navigator && !new URLSearchParams(location.search).has('dev')) {
+  navigator.serviceWorker.register('sw.js').catch(() => {});
+  // Range la banque du mode Hard dans l'appareil, sans gêner l'ouverture du jeu
+  navigator.serviceWorker.ready.then(() => setTimeout(() => { if (!banque && navigator.serviceWorker.controller) fetch('data/banque.json').catch(() => {}); }, 3000));
+}

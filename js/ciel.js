@@ -40,6 +40,10 @@ const numero = (q) => +q.id.replace(/\D/g, '');
 const serie = (q) => Math.ceil(numero(q) / (q.indices ? 2 : 10));
 export const etoilesDe = (theme) => [...QUESTIONS, ...ENIGMES].filter((q) => q.theme === theme).sort((a, b) => serie(a) - serie(b));
 
+// L'étoile du jeu : cinq branches charnues, un peu penchée
+export const ETOILE = 'M-.12-1 .22-.36.94-.42.42.1.68.78 0 .44-.62.86-.42.14-1-.3-.3-.36z';
+export const etoile = (classe = '') => `<svg class="${classe}" viewBox="-1.2 -1.2 2.4 2.4" aria-hidden="true"><path d="${ETOILE}"/></svg>`;
+
 /** Dessin SVG. nouvelles : identifiants à faire apparaître un par un. */
 export function dessiner(etat, theme, jour, { boutons = false, nouvelles = [] } = {}) {
   const { p, t } = FORMES[theme], liste = etoilesDe(theme);
@@ -49,10 +53,11 @@ export function dessiner(etat, theme, jour, { boutons = false, nouvelles = [] } 
   const points = p.map(([x, y], i) => {
     const q = liste[i];
     if (!q) return '';
-    const eclat = etat.etoiles[q.id]?.eclat ?? 0, r = etats[i] === 'inconnue' ? 1.1 : etats[i] === 'ratee' ? 2 : 2.2 + eclat * 0.4;
-    const rang = nouvelles.indexOf(q.id);
+    const eclat = etat.etoiles[q.id]?.eclat ?? 0, rang = nouvelles.indexOf(q.id);
+    const forme = etats[i] === 'inconnue' ? `<circle cx="${x}" cy="${y}" r="1.05"/>`
+      : `<path d="${ETOILE}" transform="translate(${x} ${y}) scale(${etats[i] === 'ratee' ? 2.5 : 3.4 + eclat * 0.45})"/>`;
     const cible = boutons && etats[i] !== 'inconnue' ? ` data-etoile="${q.id}"` : '';
-    return `<g class="astre ${etats[i]}${rang >= 0 ? ' neuve' : ''}"${rang >= 0 ? ` style="--rang:${rang}"` : ''}${cible}>${cible ? `<circle cx="${x}" cy="${y}" r="6" fill="transparent"/>` : ''}<circle class="halo" cx="${x}" cy="${y}" r="${r * 2.3}"/><circle class="coeur" cx="${x}" cy="${y}" r="${r}"/></g>`;
+    return `<g class="astre ${etats[i]}${rang >= 0 ? ' neuve' : ''}"${rang >= 0 ? ` style="--rang:${rang}"` : ''}${cible}>${cible ? `<circle cx="${x}" cy="${y}" r="6" fill="transparent" style="opacity:0"/>` : ''}${forme}</g>`;
   }).join('');
   return `<svg class="constellation" viewBox="0 0 100 100" aria-hidden="true">${traits}${points}</svg>`;
 }
