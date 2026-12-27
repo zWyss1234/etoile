@@ -66,7 +66,7 @@ function ciel() {
       return `<button class="theme" data-theme="${t}" aria-label="${nom}, ${k} sur ${l.length}">${dessiner(etat, t, j)}<span class="nom">${nom}</span><span class="compte">${k} / ${l.length}</span></button>`;
     }).join('')}</div>
     <footer class="bas"><p>${message}</p>
-      ${finie ? (libre ? '<button class="principal" id="libre">Rejouer l’Ascension</button>' : `<p class="petit">L’Ascension libre s’ouvre à ${P.SEUIL_LIBRE} étoiles découvertes (${Object.keys(etat.etoiles).length} pour l’instant).</p>`)
+      ${finie ? (libre ? '<button class="principal" id="libre">Rejouer l’Ascension</button>' : '')
         : `<button class="principal" id="jouer">${enCours ? 'Reprendre la Nuit' : 'Jouer la Nuit'}</button>`}
     </footer>`, 'ciel');
   vueCiel = true;
@@ -92,8 +92,8 @@ function intro() {
   if (e === 'fini') return bilan();
   const num = Object.keys(MANCHES).indexOf(e) + 1;
   afficher(`<button class="rond fermer" id="quitter" aria-label="Revenir au ciel">${croix}</button>
-    <div class="centre"><p class="petit">${partie.libre ? 'Jeu libre' : `Manche ${num} sur 3`}</p><h1 data-titre tabindex="-1">${MANCHES[e][0]}</h1><p>${txt(MANCHES[e][1])}</p>
-    ${e === 'ascension' && etat.record ? `<p class="petit">Ton record : étage ${etat.record}</p>` : ''}</div>
+    <div class="centre"><p class="petit">${partie.libre ? 'Jeu libre' : `Manche ${num} sur 3`}</p><h1 data-titre tabindex="-1">${MANCHES[e][0]}</h1><p>${txt(partie.libre ? 'Seulement des questions que tu as déjà vues. Trois erreurs et tu redescends.' : MANCHES[e][1])}</p>
+    ${e === 'ascension' && !partie.libre && etat.record ? `<p class="petit">Ton record : étage ${etat.record}</p>` : ''}</div>
     <footer class="bas"><button class="principal" id="go">C’est parti</button></footer>`, 'intro');
   surClic('#go', suivante); surClic('#quitter', ciel);
 }
@@ -115,9 +115,11 @@ function suivante() {
 }
 function changer(etape) { partie.etape = etape; partie.i = 0; suite = 0; stock.sauver(etat); intro(); }
 function finir() {
-  partie.battu = partie.etage > etat.record;
-  etat.record = Math.max(etat.record, partie.etage);
-  if (!partie.libre) { partie.etape = 'fini'; compterNuit(etat, partie.jour); }
+  if (!partie.libre) { // le record se joue dans la Nuit, pas sur des questions qu'on vient de revoir
+    partie.battu = partie.etage > etat.record;
+    etat.record = Math.max(etat.record, partie.etage);
+    partie.etape = 'fini'; compterNuit(etat, partie.jour);
+  }
   stock.sauver(etat); son.final(); bilan();
 }
 
@@ -221,7 +223,7 @@ function eclater(bouton) {
 function bilan() {
   const p = partie, j = p.jour, touches = Object.keys(THEMES).filter((t) => p.gagnees.some((id) => TOUT.get(id).theme === t));
   const titre = p.libre ? `Étage ${p.etage}` : p.gagnees.length ? `${s(p.gagnees.length, 'étoile')} ${p.gagnees.length > 1 ? 'allumées' : 'allumée'}` : 'Nuit terminée';
-  const fin = P.finAscension(p) === 'sommet' ? 'Tu as atteint le sommet de la Nuit.' : p.battu ? `Nouveau record : étage ${p.etage}.` : `Ascension : étage ${p.etage}. Record : ${etat.record}.`;
+  const fin = p.libre ? (P.finAscension(p) ? 'Trois erreurs, tu redescends. Tu peux recommencer.' : 'Tu as revu toutes les questions que tu connais.') : P.finAscension(p) === 'sommet' ? 'Tu as atteint le sommet de la Nuit.' : p.battu ? `Nouveau record : étage ${p.etage}.` : `Ascension : étage ${p.etage}. Record : ${etat.record}.`;
   afficher(`<div class="jeu bilan"><h1 data-titre tabindex="-1">${titre}</h1><p>${fin}${p.libre || etat.serie.n < 2 ? '' : ` ${etat.serie.n} nuits de suite.`}</p>
     <div class="voute">${touches.map((t) => `<div class="theme">${dessiner(etat, t, j, { nouvelles: p.gagnees })}<span class="nom">${THEMES[t]}</span></div>`).join('')}</div>
     ${p.apprises.length ? `<h2>Ce que tu as appris</h2><ul class="appris">${p.apprises.map((id) => { const q = TOUT.get(id); return `<li><b>${txt(q.bonne)}</b><span>${txt(q.indices ? q.indices[3] : q.question)}</span><span>${txt(q.explication)}</span></li>`; }).join('')}</ul>` : '<p>Aucune erreur. Rien ne t’a échappé.</p>'}</div>
