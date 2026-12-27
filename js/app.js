@@ -236,7 +236,7 @@ function reveler(q, bouton, juste, verdict, explication, erreurs, apres) {
   bas.innerHTML = `<p><b>${txt(verdict)}</b> ${txt(explication)}</p><button class="principal">Continuer</button>`;
   ecran.append(bas); dire(`${verdict} ${explication}`);
   // Laisse un instant pour ne pas valider par erreur avec le même geste
-  const c = bas.querySelector('button'); setTimeout(() => c.addEventListener('click', apres, { once: true }), 250);
+  const c = bas.querySelector('button'); setTimeout(() => c.addEventListener('click', apres, { once: true }), bouton ? 250 : 900);
   // L'explication ne doit pas cacher la bonne réponse
   const cache = ecran.querySelector('.bonne').getBoundingClientRect().bottom - (innerHeight - bas.offsetHeight) + 14;
   if (cache > 0) scrollBy({ top: cache, behavior: 'instant' });
