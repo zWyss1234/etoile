@@ -34,7 +34,7 @@ export function dessiner(etat, theme, jour, { boutons = false, nouvelles = [] } 
   const points = p.map(([x, y], i) => {
     const q = liste[i];
     if (!q) return '';
-    const eclat = etat.etoiles[q.id]?.eclat ?? 0, r = etats[i] === 'inconnue' ? 0.9 : etats[i] === 'ratee' ? 1.7 : 2 + eclat * 0.35;
+    const eclat = etat.etoiles[q.id]?.eclat ?? 0, r = etats[i] === 'inconnue' ? 1.1 : etats[i] === 'ratee' ? 2 : 2.2 + eclat * 0.4;
     const rang = nouvelles.indexOf(q.id);
     const cible = boutons && etats[i] !== 'inconnue' ? ` data-etoile="${q.id}"` : '';
     return `<g class="astre ${etats[i]}${rang >= 0 ? ' neuve' : ''}"${rang >= 0 ? ` style="--rang:${rang}"` : ''}${cible}>${cible ? `<circle cx="${x}" cy="${y}" r="7" fill="transparent"/>` : ''}<circle class="halo" cx="${x}" cy="${y}" r="${r * 2.3}"/><circle class="coeur" cx="${x}" cy="${y}" r="${r}"/></g>`;

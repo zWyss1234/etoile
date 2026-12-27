@@ -17,7 +17,7 @@ const aujourdhui = () => jourDe(new Date());
 const calme = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 const lenteur = () => (etat.reglages.lent ? 2 : 1);
 const s = (n, un, des = un + 's') => `${n} ${n > 1 ? des : un}`;
-const txt = (t) => t.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/ ([?!:;»%])/g, '\u00a0$1').replace(/« /g, '«\u00a0');
+const txt = (t) => t.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/'/g, '’').replace(/ ([?!:;»%])/g, '\u00a0$1').replace(/« /g, '«\u00a0');
 const dire = (t) => { annonce.textContent = ''; setTimeout(() => { annonce.textContent = t; }, 60); };
 
 function afficher(html, classe) {
@@ -154,7 +154,7 @@ function poser(q, secondes = 0) {
 
 function duel(q) {
   afficher(`${barre()}<div class="jeu"><p class="theme-q">${THEMES[q.theme]}</p><div class="temps"><i></i></div>
-    <h2 data-titre tabindex="-1">Qui suis-je ?</h2><ol class="indices"></ol><div class="reponses"></div></div>
+    <h2 data-titre tabindex="-1">Qui suis-je ?</h2><ol class="indices"></ol><div class="reponses deux"></div></div>
     <footer class="bas"><button class="principal" id="sais">Je sais</button></footer>`, 'partie');
   surClic('#quitter', ciel);
   const liste = ecran.querySelector('.indices'), t = ecran.querySelector('.temps i');
@@ -165,12 +165,12 @@ function duel(q) {
     const eclat = 5 - n;
     ecran.querySelector('.bas').remove();
     preparerReponses(q, ecran.querySelector('.reponses'), (b) => valider(q, b, eclat));
-    ecran.querySelector('.reponses').scrollIntoView({ block: 'end' });
+    ecran.querySelector('.reponses').scrollIntoView({ block: 'nearest' });
     t.classList.add('presse');
     chrono(5 * lenteur(), tic, () => valider(q, null, eclat));
   };
   const indice = () => {
-    const li = document.createElement('li'); li.textContent = q.indices[n++]; liste.append(li);
+    const li = document.createElement('li'); li.innerHTML = txt(q.indices[n++]); liste.append(li);
     if (n > 1) son.indice();
     dire(li.textContent);
     chrono((n < 4 ? 5 : 8) * lenteur(), tic, n < 4 ? indice : choisir);
@@ -202,7 +202,10 @@ function valider(q, bouton, eclat) {
   ecran.append(bas); dire(`${verdict} ${q.explication}`);
   // Laisse un instant pour ne pas valider par erreur avec le même geste
   const c = bas.querySelector('button'); setTimeout(() => c.addEventListener('click', suivante, { once: true }), 250);
-  requestAnimationFrame(() => ecran.querySelector('.bonne')?.scrollIntoView({ block: 'nearest', behavior: calme() ? 'auto' : 'smooth' }));
+  requestAnimationFrame(() => { // l'explication ne doit pas cacher la bonne réponse
+    const cache = ecran.querySelector('.bonne').getBoundingClientRect().bottom - (innerHeight - bas.offsetHeight) - 4;
+    if (cache > 0) scrollBy({ top: cache, behavior: calme() ? 'auto' : 'smooth' });
+  });
 }
 
 function eclater(bouton) {
@@ -220,7 +223,7 @@ function bilan() {
   const p = partie, j = p.jour, touches = Object.keys(THEMES).filter((t) => p.gagnees.some((id) => TOUT.get(id).theme === t));
   const titre = p.libre ? `Étage ${p.etage}` : p.gagnees.length ? `${s(p.gagnees.length, 'étoile')} ${p.gagnees.length > 1 ? 'allumées' : 'allumée'}` : 'Nuit terminée';
   const fin = P.finAscension(p) === 'sommet' ? 'Tu as atteint le sommet de la Nuit.' : p.battu ? `Nouveau record : étage ${p.etage}.` : `Ascension : étage ${p.etage}. Record : ${etat.record}.`;
-  afficher(`<div class="jeu bilan"><h1 data-titre tabindex="-1">${titre}</h1><p>${fin}${p.libre ? '' : ` ${s(etat.serie.n, 'nuit')} de suite.`}</p>
+  afficher(`<div class="jeu bilan"><h1 data-titre tabindex="-1">${titre}</h1><p>${fin}${p.libre || etat.serie.n < 2 ? '' : ` ${etat.serie.n} nuits de suite.`}</p>
     <div class="voute">${touches.map((t) => `<div class="theme">${dessiner(etat, t, j, { nouvelles: p.gagnees })}<span class="nom">${THEMES[t]}</span></div>`).join('')}</div>
     ${p.apprises.length ? `<h2>Ce que tu as appris</h2><ul class="appris">${p.apprises.map((id) => { const q = TOUT.get(id); return `<li><b>${txt(q.bonne)}</b><span>${txt(q.indices ? q.indices[3] : q.question)}</span><span>${txt(q.explication)}</span></li>`; }).join('')}</ul>` : '<p>Aucune erreur. Rien ne t’a échappé.</p>'}</div>
     <footer class="bas"><button class="principal" id="retour">Voir mon ciel</button></footer>`, 'fin');
@@ -239,7 +242,7 @@ feuille.addEventListener('click', (e) => { if (e.target === feuille) feuille.clo
 const LIBELLES = { allumee: 'Allumée', pale: 'Pâlit', ratee: 'À reconquérir' };
 function constellation(t) {
   const j = aujourdhui(), l = etoilesDe(t), vues = l.filter((q) => q.id in etat.etoiles);
-  ouvrir(`<h2 id="feuille-titre">${THEMES[t]}</h2>${dessiner(etat, t, j, { boutons: true })}
+  ouvrir(`<h2 id="feuille-titre" data-titre tabindex="-1" autofocus>${THEMES[t]}</h2>${dessiner(etat, t, j, { boutons: true })}
     <p class="petit">${vues.length ? `${s(vues.length, 'étoile découverte', 'étoiles découvertes')} sur ${l.length}. Touche une étoile pour la revoir.` : 'Aucune étoile découverte ici pour l’instant.'}</p>
     ${vues.map((q) => { const a = aspect(etat, q.id, j); return `<details class="fiche" id="f-${q.id}"><summary><span class="point ${a}"></span><span>${txt(q.indices ? q.indices[3] : q.question)}</span><em>${LIBELLES[a]}</em></summary><p><b>${txt(q.bonne)}</b></p><p>${txt(q.explication)}</p><p><a href="https://fr.wikipedia.org/wiki/${encodeURIComponent(q.source.replace(/ /g, '_'))}" target="_blank" rel="noopener">En savoir plus sur Wikipédia</a></p></details>`; }).join('')}`);
   feuille.querySelectorAll('[data-etoile]').forEach((g) => g.addEventListener('click', () => {
@@ -250,7 +253,7 @@ function constellation(t) {
 
 function reglages() {
   const nb = Object.keys(etat.etoiles).length;
-  ouvrir(`<h2 id="feuille-titre">Réglages</h2>
+  ouvrir(`<h2 id="feuille-titre" data-titre tabindex="-1" autofocus>Réglages</h2>
     <label class="ligne"><span>Sons</span><input type="checkbox" id="r-sons" ${etat.reglages.sons ? 'checked' : ''}></label>
     <label class="ligne"><span>Plus de temps<small>Double la durée des chronos</small></span><input type="checkbox" id="r-lent" ${etat.reglages.lent ? 'checked' : ''}></label>
     <h3>Sauvegarde</h3><p class="petit">Ta progression reste sur cet appareil. Garde une copie dans tes notes pour ne pas la perdre.</p>

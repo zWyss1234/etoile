@@ -65,7 +65,7 @@ export const QUESTIONS = [
   q('c9', 3, "Qui a réalisé « Les Sept Samouraïs » ?", "Akira Kurosawa", ["Yasujirō Ozu", "Kenji Mizoguchi", "Takeshi Kitano"], "Hollywood en a tiré un western, « Les Sept Mercenaires ».", "Les Sept Samouraïs", ["Kurosawa", "Sept Mercenaires"]),
   q('c10', 3, "Quel film muet de 1927 montre une immense ville du futur coupée en deux ?", "Metropolis", ["Nosferatu", "Le Cabinet du docteur Caligari", "Les Temps modernes"], "Dans ce film de Fritz Lang, les ouvriers vivent sous terre.", "Metropolis (film, 1927)", ["1927", "Fritz Lang"]),
 
-  q('m1', 1, "Dans quelle ville se trouve le siège de l'ONU ?", "New York", ["Genève", "Paris", "Washington"], "Le terrain a une particularité : il est placé sous le contrôle de l'ONU.", "Siège des Nations unies", ["New York", "international"]),
+  q('m1', 1, "Dans quelle ville se trouve le siège de l'ONU ?", "New York", ["Genève", "Paris", "Washington"], "Le terrain est à Manhattan, mais il est placé sous le contrôle de l'ONU.", "Siège des Nations unies", ["New York", "Manhattan"]),
   q('m2', 1, "Quelle est la monnaie du Japon ?", "Le yen", ["Le yuan", "Le won", "Le baht"], "Son symbole ¥ sert aussi pour le yuan chinois.", "Yen", ["yuan", "¥"]),
   q('m3', 1, "Quel pays a offert la statue de la Liberté aux États-Unis ?", "La France", ["Le Royaume-Uni", "L'Italie", "Les Pays-Bas"], "Bartholdi l'a sculptée, Gustave Eiffel a conçu sa structure. Elle a été inaugurée en 1886.", "Statue de la Liberté", ["Bartholdi", "Eiffel", "1886"]),
   q('m4', 1, "Combien d'étoiles y a-t-il sur le drapeau européen ?", "12", ["15", "20", "27"], "Ce nombre ne dépend pas du nombre de pays : il évoque l'unité et la perfection.", "Drapeau européen", ["douze étoiles", "perfection"]),
