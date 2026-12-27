@@ -1,4 +1,5 @@
 import { etatNeuf, relire } from './memoire.js';
+import { TOUT } from '../data/questions.js';
 const CLE = 'etoile';
 export let enregistre = true; // faux si l'appareil refuse de garder la progression
 
@@ -15,5 +16,12 @@ export function sauver(etat) {
   try { localStorage.setItem(CLE, JSON.stringify(etat)); enregistre = true; } catch { enregistre = false; }
 }
 export function lireTexte(texte) {
-  try { return relire(JSON.parse(texte)); } catch { return null; }
+  let etat;
+  try { etat = relire(JSON.parse(texte)); } catch { return null; }
+  if (!etat) return null;
+  // Une question retirée du jeu ne doit pas bloquer la progression
+  for (const id of Object.keys(etat.etoiles)) if (!TOUT.has(id)) delete etat.etoiles[id];
+  const n = etat.nuit;
+  if (n && ![...n.rallumer, ...n.duels, ...n.utilisees, ...n.gagnees, ...n.apprises].every((id) => TOUT.has(id))) etat.nuit = null;
+  return etat;
 }

@@ -1,5 +1,5 @@
 // Garde le jeu sur l'appareil. Changer VERSION à chaque mise à jour des fichiers.
-const VERSION = 'etoile-2';
+const VERSION = 'etoile-3';
 const FICHIERS = ['./', 'index.html', 'style.css', 'manifest.webmanifest',
   'js/app.js', 'js/memoire.js', 'js/partie.js', 'js/stockage.js', 'js/ciel.js', 'js/sons.js', 'data/questions.js',
   'icones/icone-180.png', 'icones/icone-192.png', 'icones/icone-512.png'];

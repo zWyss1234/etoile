@@ -260,7 +260,7 @@ function reglages() {
     <button class="second" id="copier">Copier ma sauvegarde</button>
     <label class="champ"><span>Reprendre une sauvegarde</span><textarea id="collage" rows="3" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="Colle ici ta copie"></textarea></label>
     <div id="suite-import"></div>
-    <p class="petit">Jeu personnel, inspiré des soirées de culture générale du streamer Étoiles. Sans lien officiel avec lui.</p>`);
+    <p class="petit">Jeu personnel, inspiré des soirées de culture générale du streamer Étoiles. Sans lien officiel avec lui. Aucun compte, aucun suivi : rien ne quitte ton appareil.</p>`);
   const $ = (x) => feuille.querySelector(x);
   $('#r-sons').addEventListener('change', (e) => { etat.reglages.sons = son.reglage.actif = e.target.checked; stock.sauver(etat); son.juste(0); });
   $('#r-lent').addEventListener('change', (e) => { etat.reglages.lent = e.target.checked; stock.sauver(etat); });
