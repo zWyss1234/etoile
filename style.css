@@ -84,5 +84,5 @@ a { color: var(--or); display: inline-block; padding: .5rem 0; }
 @media (prefers-contrast: more) { :root { --doux: #dbe3f2; --ligne: #8fa3c4; } }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after, ::backdrop { animation-duration: .01ms !important; animation-delay: 0s !important; transition-duration: .01ms !important; } }
 /* Posé sur l'écran d'accueil : pas de barres de Safari à accorder, on ajoute la lueur de l'horizon. */
-@media (display-mode: standalone) { :root { --bas: #17263f; } body { background: linear-gradient(#0b1322 55%, #17263f) fixed; }
+@media (display-mode: standalone) and (orientation: portrait) and (max-width: 34rem) { :root { --bas: #17263f; } body { background: linear-gradient(#0b1322 55%, #17263f) fixed; }
   main { padding-top: calc(env(safe-area-inset-top) + 32px); } /* iOS estompe le bord haut */ }
