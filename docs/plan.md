@@ -1,0 +1,20 @@
+# Étoile, première étape : plan
+
+Conception validée le 27/12/2026 : coffre Obsidian, `Projets/Étoile/Étoile – Première version.md`.
+Appli web sans dépendance (modules JS), progression dans localStorage, service worker pour jouer sans réseau.
+
+| Fichier | Rôle |
+|---|---|
+| `js/memoire.js` | règles pures : jour (4 h), rappels 1-3-7-16-35, série, validation de l'état |
+| `js/partie.js` | règles pures : choix des questions, Nuit, Ascension |
+| `data/questions.js` | 60 questions, 12 énigmes, sources |
+| `js/stockage.js` | lire, écrire, copier et reprendre la sauvegarde |
+| `js/ciel.js` | dessin des constellations |
+| `js/sons.js` | sons fabriqués sur place |
+| `js/app.js` | écrans et enchaînement |
+
+Cas à surveiller, chacun avec un test : appli fermée en pleine Nuit ; plusieurs jours sans jouer ;
+horloge du téléphone reculée ; sauvegarde abîmée ; toutes les questions déjà vues.
+
+Choix faits en construisant : l'Ascension de la Nuit s'arrête au 15e étage pour rester vers 5 minutes ;
+en jeu libre elle continue. Réglage « Plus de temps » pour doubler les chronos.
