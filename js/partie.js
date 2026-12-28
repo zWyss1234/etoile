@@ -14,9 +14,15 @@ const vue = (etat, q) => q.id in etat.etoiles;
 const due = (etat, q, jour) => vue(etat, q) && etat.etoiles[q.id].du <= jour;
 const parAnciennete = (etat) => (a, b) => etat.etoiles[a.id].du - etat.etoiles[b.id].du;
 
+/** Les questions qu'on a le droit de découvrir : la seconde constellation d'un thème attend que la première soit toute découverte. */
+export function ouvertes(etat, questions) {
+  const reste = new Set(questions.filter((q) => q.chapitre === 1 && !vue(etat, q)).map((q) => q.theme));
+  return questions.filter((q) => q.chapitre === 1 || vue(etat, q) || !reste.has(q.theme));
+}
+
 /** Nouvelles questions faciles d'abord, en alternant les thèmes. */
 function neuvesVariees(etat, questions, n, hasard) {
-  const reste = melanger(questions.filter((q) => !vue(etat, q)), hasard).sort((a, b) => a.niveau - b.niveau);
+  const reste = melanger(ouvertes(etat, questions).filter((q) => !vue(etat, q)), hasard).sort((a, b) => a.niveau - b.niveau);
   const choix = [], compte = {};
   while (choix.length < n && reste.length) {
     let k = 0;
@@ -46,7 +52,7 @@ export function choisirRallumer(etat, questions, jour, hasard = Math.random) {
 /** Une énigme à revoir et une nouvelle quand c'est possible. */
 export function choisirDuels(etat, enigmes, jour, hasard = Math.random) {
   const dues = enigmes.filter((q) => due(etat, q, jour)).sort(parAnciennete(etat));
-  const neuves = melanger(enigmes.filter((q) => !vue(etat, q)), hasard);
+  const neuves = melanger(ouvertes(etat, enigmes).filter((q) => !vue(etat, q)), hasard);
   const choix = [...dues.slice(0, 1), ...neuves, ...dues.slice(1)].slice(0, TAILLE_DUEL);
   return completer(choix, etat, enigmes, TAILLE_DUEL);
 }
@@ -68,7 +74,7 @@ export const creerLibre = (jour) => ({ jour, libre: true, etage: 0, erreurs: 0, 
 export function questionAscension(etat, questions, p, jour, hasard = Math.random) {
   const niveau = niveauEtage(p.etage + 1);
   const dejaCeSoir = new Set(p.rallumer ?? []);
-  const dispo = questions.filter((q) => !p.utilisees.includes(q.id) && !(p.libre && !vue(etat, q)));
+  const dispo = ouvertes(etat, questions).filter((q) => !p.utilisees.includes(q.id) && !(p.libre && !vue(etat, q)));
   if (!dispo.length) return null;
   const quota = p.neuves < NEUVES_ASCENSION, tourNeuf = p.utilisees.length % 2 === 0;
   const rang = (q) => {
