@@ -1,14 +1,14 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { hardNeuf, partieNeuve, questionHard, repondreHard, finiHard, cloreHard, relireHard, niveauHard, rythme, signaler, recordDe, THEMES_HARD } from '../js/hard.js';
+import { hardNeuf, partieNeuve, questionHard, repondreHard, finiHard, cloreHard, relireHard, niveauHard, rythme, signaler, recordDe, THEMES_HARD, MODES } from '../js/hard.js';
 import { etatNeuf, relire } from '../js/memoire.js';
 const banque = JSON.parse(readFileSync(new URL('../data/banque.json', import.meta.url), 'utf8'));
 
 test('la banque tient ses promesses', () => {
   const tout = banque.themes.flat(2);
   assert.ok(tout.length > 13000); assert.equal(banque.themes.length, THEMES_HARD.length);
-  for (const t of banque.themes) for (const l of t) assert.ok(l.length > 100);
+  for (const t of banque.themes) { assert.equal(t.length, 4); for (const l of t) assert.ok(l.length >= 40, String(l.length)); }
   assert.equal(new Set(tout.map((q) => JSON.stringify(q[0]))).size, tout.length, 'énoncés en double');
   for (const [enonce, bonne, fausses, sujet] of tout) {
     assert.ok(sujet === undefined || banque.fiches[sujet]);
@@ -21,7 +21,7 @@ test('la banque tient ses promesses', () => {
   for (const [id, nom, qui] of banque.fiches) assert.ok(/^Q\d+$/.test(id) && nom && qui, nom);
 });
 test('aucune question ne revient avant d’avoir vu tout son niveau', () => {
-  const h = hardNeuf(), vues = new Set(), total = banque.themes[3][0].length; h.partie = partieNeuve(3);
+  const h = hardNeuf(), vues = new Set(), total = banque.themes[3][0].length; h.partie = partieNeuve(3, 0);
   for (let i = 0; i < total; i++) { h.partie.n = 0; const q = questionHard(h, banque); assert.equal(q.niveau, 0); assert.equal(q.theme, 3); vues.add(q.question ?? q.indices.join()); repondreHard(h, q, true, 2); }
   assert.equal(vues.size, total);
 });
@@ -32,28 +32,37 @@ test('trois erreurs arrêtent la partie, le record reste', () => {
   assert.equal(h.partie.score, 25); // 5 × 4, plus la prime de série
   for (let i = 0; i < 3; i++) { assert.ok(!finiHard(h.partie)); repondreHard(h, q(), false, 4); }
   assert.ok(finiHard(h.partie)); assert.equal(h.partie.rates.length, 3);
-  assert.equal(cloreHard(h), true); assert.equal(h.record, 25); assert.equal(h.partie, null);
+  assert.equal(cloreHard(h), true); assert.equal(recordDe(h, null, 1), 25); assert.equal(recordDe(h, null, 2), 0); assert.equal(h.partie, null);
 });
 test('tous les thèmes passent avant de revenir', () => {
   const h = hardNeuf(), vus = []; h.partie = partieNeuve();
-  for (let i = 0; i < 70; i++) { const q = questionHard(h, banque); assert.equal(questionHard(h, banque).cle, q.cle); vus.push(q.theme); repondreHard(h, q, true, 1); }
-  for (let i = 0; i < 70; i += 7) assert.equal(new Set(vus.slice(i, i + 7)).size, 7);
-  for (let i = 1; i < 70; i++) assert.notEqual(vus[i], vus[i - 1]);
+  for (let i = 0; i < 80; i++) { const q = questionHard(h, banque); assert.equal(questionHard(h, banque).cle, q.cle); vus.push(q.theme); repondreHard(h, q, true, 1); }
+  for (let i = 0; i < 80; i += 8) assert.equal(new Set(vus.slice(i, i + 8)).size, 8);
+  for (let i = 1; i < 80; i++) assert.notEqual(vus[i], vus[i - 1]);
 });
 test('chaque thème a son record, une question signalée ne revient pas', () => {
-  const h = hardNeuf(); h.record = 50; h.partie = partieNeuve(6);
+  const h = hardNeuf(); h.records[2][0] = 50; h.partie = partieNeuve(6, 2);
   const q = questionHard(h, banque); signaler(h, q); assert.notEqual(questionHard(h, banque).cle, q.cle);
-  repondreHard(h, q, true, 4); assert.equal(cloreHard(h), true); assert.equal(recordDe(h, 6), 4); assert.equal(h.record, 50);
+  repondreHard(h, q, true, 4); assert.equal(cloreHard(h), true); assert.equal(recordDe(h, 6, 2), 4); assert.equal(recordDe(h, null, 2), 50); assert.equal(recordDe(h, 6, 1), 0);
   signaler(h, q); assert.equal(h.signalees.length, 0);
 });
 test('ça devient plus dur et plus rapide', () => {
-  assert.ok(niveauHard(0) === 0 && niveauHard(40) >= 1);
-  assert.ok(rythme(30) < rythme(0) && rythme(500) === 3.5);
+  const moyenne = (m, a, b) => { let t = 0; for (let n = a; n < b; n++) t += niveauHard(n, m); return t / (b - a); };
+  for (const m of MODES.keys()) {
+    assert.ok(moyenne(m, 30, 60) > moyenne(m, 0, 5)); assert.ok(rythme(30, m) < rythme(0, m)); assert.equal(rythme(500, m), [6, 4.5, 3.5][m]);
+    if (m) { assert.ok(moyenne(m, 0, 60) > moyenne(m - 1, 0, 60)); assert.ok(rythme(0, m) < rythme(0, m - 1)); }
+    for (let n = 0; n < 200; n++) assert.ok([0, 1, 2, 3].includes(niveauHard(n, m)));
+  }
+  for (let n = 0; n < 10; n++) assert.equal(niveauHard(n, 0), 0);
 });
-test('la progression Hard survit à un rechargement, les données abîmées sont écartées', () => {
-  const e = etatNeuf(); e.hard.record = 42; e.hard.partie = partieNeuve(); e.hard.partie.score = 7; e.hard.rangs[2] = [3, 2, 1]; e.hard.records[4] = 9; e.hard.tour = [3, 1];
+test('la progression de Comète survit à un rechargement, les données abîmées sont écartées', () => {
+  const e = etatNeuf(); e.hard.records[2][0] = 42; e.hard.choix = { mode: 0, theme: 7 }; e.hard.partie = partieNeuve(); e.hard.partie.score = 7; e.hard.rangs[2] = [3, 2, 1, 0]; e.hard.records[0][4] = 9; e.hard.tour = [3, 1];
   assert.deepEqual(relire(JSON.parse(JSON.stringify(e)), new Map()).hard, e.hard);
   assert.deepEqual(relireHard({ record: -1, rangs: ['a'], partie: { n: 'x' } }), hardNeuf());
+  // Sauvegarde du mode Hard d'avant : le record et la partie en cours passent en Difficile
+  const { mode, ...enCours } = partieNeuve(6), v9 = relireHard({ record: 75, parties: 4, justes: 90, records: [1, 2, 3, 4, 5, 6, 7], rangs: Array(7).fill([9, 9, 9]), tour: [6], signalees: [{ cle: 'a', texte: 'b' }], partie: enCours });
+  assert.deepEqual(v9.records, [Array(9).fill(0), Array(9).fill(0), [75, 1, 2, 3, 4, 5, 6, 7, 0]]);
+  assert.equal(v9.partie.mode, 2); assert.equal(v9.signalees.length, 1); assert.deepEqual(v9.rangs, hardNeuf().rangs);
   assert.deepEqual(relireHard(undefined), hardNeuf()); // sauvegarde d'avant le mode Hard
   assert.equal(relireHard({ partie: { ...partieNeuve(), rates: [['<img>', 'a', 'b']] } }).partie, null);
 });

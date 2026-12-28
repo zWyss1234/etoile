@@ -25,3 +25,7 @@ faits Wikidata CC0). La banque a son propre cache dans `sw.js` (`BANQUE`), à re
 Version 9 (28/12/2026). Deux constellations par thème : la seconde s'ouvre quand la première est toute découverte (`chapitre` dans
 `data/questions.js`, `ouvertes` dans `js/partie.js`, `chapitreDe` dans `js/ciel.js`). Mode Hard : 7 thèmes au choix, record par thème,
 questions signalées écartées (liste à copier dans les réglages). `etat.jours` garde les 14 derniers jours joués pour la semaine de l'accueil.
+
+Version 10 (28/12/2026). Le mode Hard s'appelle Comète à l'écran (le code garde les noms `hard`). Trois difficultés (`mode` 0 à 2) et quatre paliers de
+questions : le palier 0, « facile », est choisi selon les lectures du Wikipédia français (`outils/notoriete.mjs`, entre deux passages de `outils/banque.mjs`).
+Sport et jeux vidéo sont deux thèmes. Records par difficulté et par thème ; ceux du mode Hard passent en Difficile.

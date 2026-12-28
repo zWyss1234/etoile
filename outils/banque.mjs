@@ -3,7 +3,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 const dossier = process.argv[2], sortie = new URL('../data/banque.json', import.meta.url);
-const lire = (f) => JSON.parse(fs.readFileSync(path.join(dossier, f), 'utf8'));
+const lire = (f) => JSON.parse(fs.readFileSync(path.join(dossier, f), 'utf8').replaceAll('Dyonisos', 'Dionysos')); // faute dans Wikidata
 let g = 20261227; const alea = () => ((g = (g * 1103515245 + 12345) % 2147483648) / 2147483648);
 const melanger = (l) => { l = [...l]; for (let i = l.length - 1; i > 0; i--) { const j = Math.floor(alea() * (i + 1)); [l[i], l[j]] = [l[j], l[i]]; } return l; };
 
@@ -44,11 +44,11 @@ const TABOU = /porno|tueur|tueuse|terroris|criminel|nazi|génocid|pédo|violeur|
 const TABOU_NOM = /^(Jésus|Mahomet|Dieu$)|Hitler|Himmler|Goebbels|Göring|Goering|Rosenberg|Eichmann|Heydrich|Mengele|Ribbentrop|Bormann|Rudolf Hess|Speer|Epstein|Mussolini|Ceaușescu|Pol Pot|ben Laden/i;
 const fiches = [], rang = new Map(), questions = [];
 const fiche = (x) => { if (!rang.has(x.id)) { rang.set(x.id, fiches.length); fiches.push([x.id, /^(id |i[A-Z]|e[A-Z])/.test(x.nom) ? x.nom : Maj(x.nom), qui1(x) || x.defaut || '']); } return rang.get(x.id); };
-// Un thème par question : 0 histoire, 1 géographie, 2 sciences, 3 arts et lettres, 4 cinéma et musique, 5 monde et société, 6 sport et jeux
-const THEME = { film: 4, réalisateur: 4, auteur: 3, compositeur: 4, peintre: 3, capitale: 1, pays: 1, ville: 1, symbole: 2, élément: 2, fleuve: 1, montagne: 1, bataille: 0, mythologie: 3, personnage_fiction: 4, jeu: 6, série: 4, groupe: 4, club: 6, stade: 6, entreprise: 5, animal: 2, drapeau: 1 };
+// Un thème par question : 0 histoire, 1 géographie, 2 sciences, 3 arts et lettres, 4 cinéma et musique, 5 monde et société, 6 sport, 7 jeux vidéo
+const THEME = { film: 4, réalisateur: 4, auteur: 3, compositeur: 4, peintre: 3, capitale: 1, pays: 1, ville: 1, symbole: 2, élément: 2, fleuve: 1, montagne: 1, bataille: 0, mythologie: 3, personnage_fiction: 4, jeu: 7, série: 4, groupe: 4, club: 6, stade: 6, entreprise: 5, animal: 2, drapeau: 1 };
 const ajouter = (enonce, x, fausses, type, n = x.n) => {
   if (fausses.length !== 3 || [x, ...fausses].some((f) => f.nom.length > 46) || (Array.isArray(enonce) && new Set(enonce).size !== 4) || new Set([x.nom, ...fausses.map((f) => f.nom)]).size !== 4 || !(qui1(x) || x.defaut)) return;
-  questions.push({ n, type, theme: THEME[type] ?? THEME_GENS[x.g], q: [enonce, fiche(x), fausses.map(fiche)] });
+  questions.push({ n, type, sujets: [x.id], theme: THEME[type] ?? THEME_GENS[x.g], q: [enonce, fiche(x), fausses.map(fiche)] });
 };
 /** Trois pièges : les plus proches selon une distance, avec un peu de hasard. */
 const pieges = (x, l, distance, interdit = () => false, large = 14) => melanger(l.filter((y) => y !== x && y.nom !== x.nom && !trahit(y.nom, x.nom) && !interdit(y)).map((y) => [distance(y), y]).sort((p, q) => p[0] - q[0]).slice(0, large).map((p) => p[1])).slice(0, 3);
@@ -125,7 +125,7 @@ const direct = (k, p, phrase, type) => {
     const c = cherche(o.P[p][0].id); if (!c?.ne || trahit(o.nom, c.nom)) continue;
     const t = phrase(o); if (!t || trahit(t, c.nom)) continue;
     const f = pieges(c, l.filter((y) => y.f === c.f || l.length < 60), (y) => Math.abs(y.ne - c.ne));
-    if (f.length === 3) questions.push({ n: o.n, type, theme: THEME[type], q: [t, fiche(c), f.map(fiche)] });
+    if (f.length === 3) questions.push({ n: o.n, type, sujets: [o.id, c.id], theme: THEME[type], q: [t, fiche(c), f.map(fiche)] });
   }
 };
 // Sujets traités par beaucoup de peintres : sans date, la question serait ambiguë
@@ -208,7 +208,7 @@ const libres = new Map(), libre = (v, qui) => { const deja = parId.get(v.id) ?? 
 /** Question directe dont la réponse n'est pas le sujet : l'explication parle alors du sujet. */
 const sur = (type, theme, enonce, sujet, bonne, fausses) => {
   if (!enonce || !bonne || fausses.length !== 3 || !propre(enonce) || !propre(bonne.nom) || trahit(enonce, bonne.nom) || trahit(sujet.nom, bonne.nom) || new Set([bonne.nom, ...fausses.map((f) => f.nom)]).size !== 4 || ![bonne, ...fausses].every((f) => court(f.nom) && (qui1(f) || f.defaut)) || !(qui1(sujet) || sujet.defaut) || !court(sujet.nom)) return;
-  questions.push({ n: sujet.n, type, theme, q: [enonce, fiche(bonne), fausses.map(fiche), fiche(sujet)] });
+  questions.push({ n: sujet.n, type, sujets: [sujet.id, bonne.id], theme, q: [enonce, fiche(bonne), fausses.map(fiche), fiche(sujet)] });
 };
 const hasard = (x, l, cout = () => 0, large = 14, interdit) => pieges(x, l, cout, interdit, large);
 const seul = (x, p, n = 0) => (x.P[p]?.length === 1 && x.P[p][0].id && x.P[p][0].n >= n ? x.P[p][0] : null);
@@ -223,7 +223,7 @@ for (const x of jeux) x.defaut = `jeu vidéo de ${x.an}`;
 const studios = [...new Set(jeux.map((x) => seul(x, 'P178', 12)).filter(Boolean).map((v) => libre(v, 'studio de jeux vidéo')))];
 for (const x of jeux) {
   const s0 = seul(x, 'P178', 12), genre = x.P.P136?.find((v) => propre(v.nom) && v.nom.length > 5), heros = (x.P.P674 ?? []).filter((v) => propre(v.nom) && !trahit(v.nom, x.nom)).slice(0, 2), ed = x.P.P123?.find((v) => propre(v.nom)), p0 = seul(x, 'P495');
-  if (s0) sur('studio', 6, `Quel studio a développé le jeu « ${x.nom} », sorti en ${x.an} ?`, x, libre(s0), hasard(libre(s0), studios, (y) => Math.abs(y.n - s0.n) * 0.3));
+  if (s0) sur('studio', 7, `Quel studio a développé le jeu « ${x.nom} », sorti en ${x.an} ?`, x, libre(s0), hasard(libre(s0), studios, (y) => Math.abs(y.n - s0.n) * 0.3));
   const L = [`Je suis un jeu vidéo sorti en ${x.an}.`, genre && `Mon genre : ${genre.nom}.`, p0 && `Je viens de ce pays : ${p0.nom}.`, (s0 ?? ed) && `${s0 ? 'Mon studio' : 'Mon éditeur'} : ${(s0 ?? ed).nom}.`, heros.length && `On me joue avec, ou contre : ${liste(heros.map((v) => v.nom))}.`].filter((v) => v && !trahit(v, x.nom));
   if (L.length >= 4) ajouter([...L.slice(0, 2), ...L.slice(-2)], x, hasard(x, jeux, (y) => Math.abs(y.an - x.an) * 2 + ((y.P.P136 ?? []).some((v) => v.id === genre?.id) ? 0 : 6), 14, (y) => (y.P.P178 ?? []).some((v) => (x.P.P178 ?? []).some((w) => w.id === v.id))), 'jeu');
 }
@@ -313,18 +313,28 @@ for (const x of pays) { const k = codes.get(nu(x.nom).replace(/[^a-z]/g, '')); i
 // Inventions et découvertes
 const CIEL = /astéroïde|nébuleuse|amas|galaxie|satellite|comète|étoile|lune|objet|élément chimique|île|archipel/i, decouvreurs = [...new Set(tous('invention').flatMap((x) => (x.P.P61?.length === 1 ? [cherche(x.P.P61[0].id)] : [])))].filter((x) => x?.ne && ['science', 'autre', 'explo', 'philo'].includes(x.g));
 for (const x of utiles('invention')) { const c = x.P.P61?.length === 1 && cherche(x.P.P61[0].id), a0 = seul(x, 'P575') === null && x.P.P575?.length === 1 ? annee(x.P.P575[0]) : null; if (!c?.ne || !c.g || CIEL.test(x.qui) || !qui1(x) || (a0 && a0 < c.ne + 12)) continue; sur('découverte', 2, `Qui a inventé ou découvert ceci : ${x.nom}${a0 > 1000 ? ` (${a0})` : ''} ?`, x, c, hasard(c, decouvreurs, (y) => Math.abs(y.ne - c.ne), 16)); }
-const NOMS_THEMES = ['Histoire', 'Géographie', 'Sciences', 'Arts et lettres', 'Cinéma et musique', 'Monde et société', 'Sport et jeux'];
+const NOMS_THEMES = ['Histoire', 'Géographie', 'Sciences', 'Arts et lettres', 'Cinéma et musique', 'Monde et société', 'Sport', 'Jeux vidéo'];
 
-/* ---- Trois niveaux, mélangés sans regrouper les genres ---- */
+/* ---- Quatre paliers, mélangés sans regrouper les genres ---- */
 const seuils = (type) => ({ personnage: [115, 82], film: [70, 50], réalisateur: [70, 50], auteur: [60, 38], compositeur: [60, 40], peintre: [45, 30], capitale: [250, 200], pays: [0, 0], ville: [190, 150], symbole: [140, 100], élément: [170, 120], fleuve: [120, 85], montagne: [110, 75], bataille: [70, 50], mythologie: [90, 60], ...SEUILS }[type]);
 const compte = {}; for (const q of questions) { const k = JSON.stringify(q.q[0]); compte[k] = (compte[k] ?? 0) + 1; }
 for (let i = questions.length - 1; i >= 0; i--) if (compte[JSON.stringify(questions[i].q[0])] > 1) questions.splice(i, 1); // même énoncé, deux réponses : ambigu
-const files = NOMS_THEMES.map(() => [[], [], []]);
-for (const q of questions) { const [h, m] = seuils(q.type); files[q.theme][q.n >= h ? 0 : q.n >= m ? 1 : 2].push(q); }
+// Palier 0, « facile » : dans chaque thème, les sujets les plus lus sur le Wikipédia français (outils/notoriete.mjs), sans qu'un genre prenne toute la place
+const VUES = fs.existsSync(path.join(dossier, 'vues.json')) ? lire('vues.json') : {};
+for (const q of questions) { const [a, b] = q.sujets.map((i) => VUES[i] ?? 0); q.vues = b === undefined ? a : Math.min(a, b * 3); }
+// Certains genres restent durs même sur un sujet connu (studio d'un jeu, nom scientifique) : jamais en facile
+const PAR_THEME = 280, PAR_GENRE = 120, ASSEZ_LU = { personnage: 8000, film: 8000, réalisateur: 8000, auteur: 2500, série: 6000, stade: 25000, club: 9000, tournoi: 3000, studio: Infinity, jeu: 1000, animal: Infinity, symbole: 4000, élément: 4000, lune: 4000, découverte: 2500, bataille: 4500, hymne: 2500, fondateur: 5000, entreprise: 5000, monnaie: 4000, peintre: 3500, manga: 3500, 'race de chien': 6000, lieu: 4000, île: 5000 };
+NOMS_THEMES.forEach((_, t) => { const c = {}; let k = 0; for (const q of questions.filter((x) => x.theme === t && x.vues >= (ASSEZ_LU[x.type] ?? 1500)).sort((a, b) => b.vues - a.vues)) { if (k >= PAR_THEME) break; if ((c[q.type] = (c[q.type] ?? 0) + 1) > PAR_GENRE) continue; q.facile = true; k++; } });
+const files = NOMS_THEMES.map(() => [[], [], [], []]);
+for (const q of questions) { const [h, m] = seuils(q.type); const p = q.n >= h ? 1 : q.n >= m ? 2 : 3, peuLu = q.sujets[0] in VUES && VUES[q.sujets[0]] < (q.type === 'personnage' ? 1200 : 300); files[q.theme][q.facile ? 0 : Math.min(3, p + peuLu)].push(q); } // connu ailleurs, peu lu en France : un cran plus dur
+fs.writeFileSync(path.join(dossier, 'sujets.json'), JSON.stringify([...new Set([0, 1].flatMap((k) => [7, 6, 2, 5, 1, 0, 3, 4].flatMap((th) => questions.flatMap((q) => (q.theme === th && q.n >= seuils(q.type)[k] ? q.sujets : [])))))])); // pour outils/notoriete.mjs
+// Chaque palier garde de quoi jouer longtemps : au besoin, on y monte les questions les plus connues du palier suivant
+for (const f of files) for (const [p, but] of [[2, 270], [1, 150]]) { const poids = (q) => q.n / (seuils(q.type)[1] || 1) + Math.min(1, (VUES[q.sujets[0]] ?? 0) / 5000); f[p + 1].sort((a, b) => poids(b) - poids(a)); while (f[p].length < but && f[p + 1].length > 110) f[p].push(f[p + 1].shift()); }
 /** Les genres rares sont répartis tôt dans la file, pour que les films et les portraits ne prennent pas toute la place. */
 const etaler = (l) => { const par = {}; for (const q of melanger(l)) (par[q.type] ??= []).push(q); return Object.values(par).flatMap((g1) => g1.map((q, i) => [(i + alea()) / g1.length ** 0.55, q])).sort((p, q) => p[0] - q[0]).map((p) => p[1]); };
-fs.writeFileSync(sortie, JSON.stringify({ v: 2, fiches, themes: files.map((f) => f.map((l) => etaler(l).map((q) => [Array.isArray(q.q[0]) ? q.q[0].map((t) => t.replace(/([^.])\.\.$/, '$1.')) : q.q[0], ...q.q.slice(1)]))) }));
+fs.writeFileSync(sortie, JSON.stringify({ v: 3, fiches, themes: files.map((f) => f.map((l) => etaler(l).map((q) => [Array.isArray(q.q[0]) ? q.q[0].map((t) => t.replace(/([^.])\.\.$/, '$1.')) : q.q[0], ...q.q.slice(1)]))) }));
+if (process.argv[3] === 'faciles') files.forEach((f, i) => { console.log(NOMS_THEMES[i]); const l = [...f[0]].sort((a, b) => a.vues - b.vues); for (const q of [...l.slice(0, 7), ...melanger(l).slice(0, 7)]) console.log(`  ${q.vues} [${q.type}] ${[].concat(q.q[0]).join(' / ').slice(0, 170)} → ${fiches[q.q[1]][1]} | ${q.q[2].map((k) => fiches[k][1]).join(', ')}`); });
 const c = {}; for (const q of questions) c[q.type] = (c[q.type] ?? 0) + 1;
 console.log(questions.length, 'questions', c, fiches.length, 'fiches', Math.round(fs.statSync(sortie).size / 1024) + ' Ko');
 files.forEach((f, i) => console.log(NOMS_THEMES[i], f.map((l) => l.length).join(' / ')));
-if (process.argv[3]) { const [n, type] = [+process.argv[3], process.argv[4]]; for (const q of melanger(questions.filter((x) => !type || type.split(',').includes(x.type))).slice(0, n)) console.log(`[${q.type} ${q.n}] ${[].concat(q.q[0]).join(' / ')}  → ${fiches[q.q[1]][1]} (${fiches[q.q[1]][2]}) | ${q.q[2].map((i) => fiches[i][1]).join(', ')}${q.q[3] !== undefined ? ` {${fiches[q.q[3]][1]} : ${fiches[q.q[3]][2]}}` : ''}`); }
+if (+process.argv[3]) { const [n, type] = [+process.argv[3], process.argv[4]]; for (const q of melanger(questions.filter((x) => !type || type.split(',').includes(x.type))).slice(0, n)) console.log(`[${q.type} ${q.n}] ${[].concat(q.q[0]).join(' / ')}  → ${fiches[q.q[1]][1]} (${fiches[q.q[1]][2]}) | ${q.q[2].map((i) => fiches[i][1]).join(', ')}${q.q[3] !== undefined ? ` {${fiches[q.q[3]][1]} : ${fiches[q.q[3]][2]}}` : ''}`); }
