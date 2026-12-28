@@ -1,17 +1,26 @@
-// Règles du mode Hard : sans fin, trois erreurs, des questions de plus en plus pointues. Règles pures.
+// Règles de Comète (l'ancien mode Hard, d'où les noms ici) : sans fin, trois erreurs, trois difficultés. Règles pures.
 export const VIES_HARD = 3;
-export const THEMES_HARD = ['Histoire', 'Géographie', 'Sciences', 'Arts et lettres', 'Cinéma et musique', 'Monde et société', 'Sport et jeux'];
-const N = THEMES_HARD.length;
-/** rangs : où le joueur en est dans chaque file (thème, niveau). records : un par thème. tour : les prochains thèmes. */
-export const hardNeuf = () => ({ record: 0, parties: 0, justes: 0, records: Array(N).fill(0), rangs: Array.from({ length: N }, () => [0, 0, 0]), tour: [], signalees: [], partie: null });
+export const THEMES_HARD = ['Histoire', 'Géographie', 'Sciences', 'Arts et lettres', 'Cinéma et musique', 'Monde et société', 'Sport', 'Jeux vidéo'];
+export const MODES = ['Facile', 'Normal', 'Difficile'];
+const N = THEMES_HARD.length, PALIERS = 4;
+/** rangs : où le joueur en est dans chaque file (thème, palier). records : par difficulté, tout mélangé puis un par thème. tour : les prochains thèmes. choix : dernier réglage de l'annonce. */
+export const hardNeuf = () => ({ parties: 0, justes: 0, records: MODES.map(() => Array(N + 1).fill(0)), rangs: Array.from({ length: N }, () => Array(PALIERS).fill(0)), tour: [], signalees: [], choix: { mode: 1, theme: null }, partie: null });
 /** theme : un numéro de thème, ou null pour tout mélanger. */
-export const partieNeuve = (theme = null) => ({ theme, n: 0, score: 0, justes: 0, serie: 0, mieux: 0, erreurs: 0, rates: [] });
-export const recordDe = (h, theme) => (theme === null ? h.record : h.records[theme]);
+export const partieNeuve = (theme = null, mode = 1) => ({ theme, mode, n: 0, score: 0, justes: 0, serie: 0, mieux: 0, erreurs: 0, rates: [] });
+const place = (theme) => (theme === null ? 0 : theme + 1);
+export const recordDe = (h, theme, mode) => h.records[mode][place(theme)];
 
-/** 0 : très connu, 1 : solide, 2 : pointu. */
-export const niveauHard = (n) => (n < 5 ? n % 5 === 4 ? 1 : 0 : n < 15 ? (n % 3 === 0 ? 0 : 1) : [1, 2, 2][n % 3]);
-/** Secondes par indice : 6 au début, 3,5 à partir de la 25e question. */
-export const rythme = (n) => Math.max(3.5, 6 - n * 0.1);
+/** Palier de la n-ième question. 0 : les sujets les plus lus en France, 1 : connu, 2 : solide, 3 : pointu. */
+export const niveauHard = (n, mode) => [
+  () => (n < 10 ? 0 : n < 25 ? (n % 4 === 3 ? 1 : 0) : n % 2),
+  () => (n < 6 ? n % 2 : n < 20 ? 1 : [1, 2, 1][n % 3]),
+  () => (n < 5 ? (n === 4 ? 2 : 1) : n < 15 ? (n % 3 === 0 ? 1 : 2) : [2, 3, 3][n % 3]),
+][mode]();
+/** Secondes par indice : elles baissent au fil des questions, jusqu'à un plancher. */
+export const rythme = (n, mode) => [Math.max(6, 9 - n * 0.05), Math.max(4.5, 7.5 - n * 0.08), Math.max(3.5, 6 - n * 0.1)][mode];
+/** Secondes pour choisir après « Je sais », et nombre d'indices montrés d'entrée. */
+export const CHOIX = [8, 6, 5];
+export const DEPART = [2, 1, 1];
 
 /** Chaque thème passe une fois avant de revenir, jamais deux fois de suite. */
 function themeSuivant(h, hasard) {
@@ -28,7 +37,7 @@ const cleQ = (enonce, id) => `${id} ${[].concat(enonce)[0].slice(0, 60)}`;
 
 /** Les files sont déjà mélangées : rien ne revient avant d'avoir vu toute la file. */
 export function questionHard(h, banque, hasard = Math.random) {
-  const theme = h.partie.theme ?? themeSuivant(h, hasard), niveau = niveauHard(h.partie.n), file = banque.themes[theme][niveau];
+  const theme = h.partie.theme ?? themeSuivant(h, hasard), niveau = niveauHard(h.partie.n, h.partie.mode), file = banque.themes[theme][niveau];
   let ligne;
   for (let k = 0; k <= h.signalees.length; k++) { // on saute les questions signalées
     ligne = file[h.rangs[theme][niveau] % file.length];
@@ -61,8 +70,9 @@ export const finiHard = (p) => p.erreurs >= VIES_HARD;
 
 /** Clôt la partie ; rend vrai si le record est battu. */
 export function cloreHard(h) {
-  const { theme, score } = h.partie, battu = score > recordDe(h, theme);
-  if (battu) { if (theme === null) h.record = score; else h.records[theme] = score; } h.parties++; h.partie = null;
+  const { theme, mode, score } = h.partie, battu = score > recordDe(h, theme, mode);
+  if (battu) h.records[mode][place(theme)] = score;
+  h.parties++; h.partie = null;
   return battu;
 }
 
@@ -70,15 +80,20 @@ const entier = (x) => Number.isInteger(x) && x >= 0;
 export function relireHard(b) {
   const h = hardNeuf();
   if (!b || typeof b !== 'object') return h;
-  for (const c of ['record', 'parties', 'justes']) if (entier(b[c])) h[c] = b[c];
-  // Les anciennes sauvegardes n'avaient pas de thèmes : leurs rangs repartent de zéro, le record reste
-  if (Array.isArray(b.records) && b.records.length === N && b.records.every(entier)) h.records = [...b.records];
-  if (Array.isArray(b.rangs) && b.rangs.length === N && b.rangs.every((l) => Array.isArray(l) && l.length === 3 && l.every(entier))) h.rangs = b.rangs.map((l) => [...l]);
+  for (const c of ['parties', 'justes']) if (entier(b[c])) h[c] = b[c];
+  if (Array.isArray(b.records) && b.records.length === MODES.length && b.records.every((l) => Array.isArray(l) && l.length === N + 1 && l.every(entier))) h.records = b.records.map((l) => [...l]);
+  else { // avant Comète, il n'y avait que le mode Hard : ses records passent en Difficile (« Sport et jeux » va à Sport)
+    if (entier(b.record)) h.records[2][0] = b.record;
+    if (Array.isArray(b.records) && b.records.length === 7 && b.records.every(entier)) b.records.forEach((r, i) => { h.records[2][i + 1] = r; });
+  }
+  if (Array.isArray(b.rangs) && b.rangs.length === N && b.rangs.every((l) => Array.isArray(l) && l.length === PALIERS && l.every(entier))) h.rangs = b.rangs.map((l) => [...l]);
   if (Array.isArray(b.tour) && b.tour.every((x) => entier(x) && x < N)) h.tour = [...b.tour];
   if (Array.isArray(b.signalees)) h.signalees = b.signalees.filter((s) => typeof s?.cle === 'string' && typeof s.texte === 'string');
+  const mode = (m) => entier(m) && m < MODES.length, theme = (t) => t === null || (entier(t) && t < N);
+  if (b.choix && mode(b.choix.mode) && theme(b.choix.theme)) h.choix = { mode: b.choix.mode, theme: b.choix.theme };
   const p = b.partie;
   if (p && ['n', 'score', 'justes', 'serie', 'mieux', 'erreurs'].every((c) => entier(p[c])) && p.erreurs < VIES_HARD
     && Array.isArray(p.rates) && p.rates.every((r) => Array.isArray(r) && /^Q\d+$/.test(r[0]) && r.slice(1).every((t) => typeof t === 'string'))
-    && (p.theme == null || (entier(p.theme) && p.theme < N))) h.partie = { ...p, theme: p.theme ?? null };
+    && theme(p.theme ?? null) && mode(p.mode ?? 2)) h.partie = { ...p, theme: p.theme ?? null, mode: p.mode ?? 2 };
   return h;
 }
