@@ -36,6 +36,15 @@ test('la première ascension monte en difficulté', () => {
   while (!P.finAscension(n)) { const q = P.questionAscension(e, QUESTIONS, n, 1); niv.push(q.niveau); n.utilisees.push(q.id); repondre(e, q.id, true, 1); n.etage++; }
   assert.equal(niv.length, P.SOMMET); assert.deepEqual(niv, [...niv].sort());
 });
+test('la seconde constellation attend que la première soit toute découverte', () => {
+  const e = etatNeuf(), geo = QUESTIONS.filter((q) => q.theme === 'geo'), libres = () => P.ouvertes(e, geo).filter((q) => q.chapitre === 2).length;
+  geo.filter((q) => q.chapitre === 1).forEach((q) => { assert.equal(libres(), 0); repondre(e, q.id, false, 1); });
+  assert.equal(libres(), 20);
+});
+test('tout finit par être découvert', () => {
+  const e = etatNeuf(); for (let j = 1; j <= 120; j++) jouer(e, j, 0.8);
+  assert.equal(Object.keys(e.etoiles).length, QUESTIONS.length + ENIGMES.length);
+});
 test('jeu libre : seulement des questions déjà vues, puis fin', () => {
   const e = etatNeuf(); assert.equal(P.libreOuvert(e), false);
   QUESTIONS.slice(0, 30).forEach((q) => repondre(e, q.id, true, 1)); assert.equal(P.libreOuvert(e), false);

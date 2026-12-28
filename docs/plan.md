@@ -7,7 +7,7 @@ Appli web sans dépendance (modules JS), progression dans localStorage, service 
 |---|---|
 | `js/memoire.js` | règles pures : jour (4 h), rappels 1-3-7-16-35, série, validation de l'état |
 | `js/partie.js` | règles pures : choix des questions, Nuit, Ascension |
-| `data/questions.js` | 60 questions, 12 énigmes, sources |
+| `data/questions.js` | 240 questions, 48 énigmes, sources |
 | `js/stockage.js` | lire, écrire, copier et reprendre la sauvegarde |
 | `js/ciel.js` | dessin des constellations |
 | `js/sons.js` | sons fabriqués sur place |
@@ -21,3 +21,7 @@ en jeu libre elle continue. Réglage « Plus de temps » pour doubler les chrono
 
 Mode Hard : `js/hard.js` (règles pures), `data/banque.json` (fabriqué par `outils/banque-faits.mjs` puis `outils/banque.mjs`,
 faits Wikidata CC0). La banque a son propre cache dans `sw.js` (`BANQUE`), à renommer seulement si elle change.
+
+Version 9 (28/12/2026). Deux constellations par thème : la seconde s'ouvre quand la première est toute découverte (`chapitre` dans
+`data/questions.js`, `ouvertes` dans `js/partie.js`, `chapitreDe` dans `js/ciel.js`). Mode Hard : 7 thèmes au choix, record par thème,
+questions signalées écartées (liste à copier dans les réglages). `etat.jours` garde les 14 derniers jours joués pour la semaine de l'accueil.

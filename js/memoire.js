@@ -12,7 +12,7 @@ export function jourDe(date) {
 export function etatNeuf() {
   return {
     v: 1, etoiles: {}, record: 0, nuits: 0, nuit: null,
-    serie: { n: 0, dernier: null, pardon: null },
+    serie: { n: 0, dernier: null, pardon: null }, jours: [],
     reglages: { sons: true, lent: false }, hard: hardNeuf(),
   };
 }
@@ -60,6 +60,7 @@ export function compterNuit(etat, jour) {
   else if (ecart === 2 && pardonPossible(s, jour)) { s.n += 1; s.pardon = jour - 1; }
   else s.n = 1;
   s.dernier = jour;
+  etat.jours = [...etat.jours, jour].slice(-14); // pour montrer la semaine
   etat.nuits += 1;
   return s.n;
 }
@@ -78,6 +79,9 @@ export function relire(brut) {
   if (entier(brut.nuits)) etat.nuits = brut.nuits;
   const s = brut.serie;
   if (s && entier(s.n) && entier(s.dernier)) etat.serie = { n: s.n, dernier: s.dernier, pardon: entier(s.pardon) ? s.pardon : null };
+  if (Array.isArray(brut.jours) && brut.jours.every((x) => entier(x))) etat.jours = brut.jours.slice(-14);
+  else if (etat.serie.dernier !== null) // ancienne sauvegarde : on retrouve les jours grâce à la série
+    for (let d = etat.serie.dernier, k = Math.min(etat.serie.n, 14); k > 0; d--) if (d !== etat.serie.pardon) { etat.jours.unshift(d); k--; }
   for (const c of ['sons', 'lent']) if (typeof brut.reglages?.[c] === 'boolean') etat.reglages[c] = brut.reglages[c];
   etat.hard = relireHard(brut.hard);
   const n = brut.nuit;
