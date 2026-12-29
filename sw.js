@@ -1,8 +1,8 @@
 // Garde le jeu sur l'appareil. Changer VERSION à chaque mise à jour des fichiers.
-const VERSION = 'etoile-10';
+const VERSION = 'etoile-11';
 // Les milliers de questions de Comète, gardées à part pour ne pas les retélécharger à chaque mise à jour.
 // Changer ce nom, et le numéro d'ADRESSE_BANQUE dans js/app.js, si data/banque.json change.
-const BANQUE = 'etoile-banque-3';
+const BANQUE = 'etoile-banque-4';
 const FICHIERS = ['./', 'index.html', 'style.css', 'manifest.webmanifest',
   'js/app.js', 'js/memoire.js', 'js/partie.js', 'js/hard.js', 'js/stockage.js', 'js/ciel.js', 'js/sons.js', 'data/questions.js',
   'icones/icone-180.png', 'icones/icone-192.png', 'icones/icone-512.png'];

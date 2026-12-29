@@ -286,7 +286,7 @@ function bilan() {
 /* ---------- Comète (l'ancien mode Hard) ---------- */
 let banque = null;
 // Le numéro change avec la forme de la banque : un téléphone en cours de mise à jour ne mélange pas deux versions
-const ADRESSE_BANQUE = 'data/banque.json?v=3';
+const ADRESSE_BANQUE = 'data/banque.json?v=4';
 async function chargerBanque() {
   if (banque) return banque;
   const r = await fetch(ADRESSE_BANQUE);
@@ -342,7 +342,7 @@ function validerHard(q, bouton, valeur) {
   const fini = H.finiHard(p) ? { ...p, avant: H.recordDe(h, p.theme, p.mode) } : null;
   if (fini) fini.battu = H.cloreHard(h);
   stock.sauver(etat);
-  reveler(q, bouton, juste, verdict, `${q.sujet ? `${q.fiche.nom} : ${q.fiche.qui}` : q.fiche.qui[0].toUpperCase() + q.fiche.qui.slice(1)}.`.replace('..', '.'), p.erreurs, fini ? () => bilanHard(fini) : suivanteHard, '<button class="signaler">Signaler une erreur</button>');
+  reveler(q, bouton, juste, verdict, `${q.sujet ? `${q.fiche.nom} : ${q.fiche.qui}` : q.fiche.qui[0].toUpperCase() + q.fiche.qui.slice(1)}`.replace(/([^.!?…]|\.\.)$/, (f) => (f === '..' ? '.' : `${f}.`)), p.erreurs, fini ? () => bilanHard(fini) : suivanteHard, '<button class="signaler">Signaler une erreur</button>');
   surClic('.signaler', (e) => {
     H.signaler(h, q); stock.sauver(etat);
     const oui = H.estSignalee(h, q); e.currentTarget.textContent = oui ? 'Signalée. Annuler' : 'Signaler une erreur'; dire(oui ? 'Question signalée, elle ne reviendra plus.' : 'Signalement annulé.');
@@ -353,7 +353,7 @@ function bilanHard(p) {
   afficher(`<div class="jeu bilan"><h1 data-titre tabindex="-1">${s(p.score, 'point')}</h1>
     <p class="petit">${legendeHard(p)}</p>
     <p>${p.battu ? (p.avant ? `Nouveau record, l’ancien était à ${p.avant}.` : 'Ton premier record.') : !p.avant ? 'Pas encore de record.' : p.avant - p.score < 1 ? 'Record égalé.' : `Il te manquait ${s(p.avant - p.score + 1, 'point')} pour battre ton record.`} ${s(p.justes, 'bonne réponse', 'bonnes réponses')}, ${p.mieux} d’affilée au mieux.</p>
-    ${p.rates.length ? `<section class="lecon"><h2>${p.rates.length > 1 ? 'Tes erreurs' : 'Ton erreur'}</h2><ul class="appris">${p.rates.map(([id, nom, qui]) => `<li><b>${txt(nom)}</b><span>${txt(qui)}</span>${lien(`https://www.wikidata.org/wiki/Special:GoToLinkedPage/frwiki/${id}`)}</li>`).join('')}</ul></section>` : ''}</div>
+    ${p.rates.length ? `<section class="lecon"><h2>${p.rates.length > 1 ? 'Tes erreurs' : 'Ton erreur'}</h2><ul class="appris">${p.rates.map(([id, nom, qui]) => `<li><b>${txt(nom)}</b><span>${txt(qui)}</span>${lien(id.startsWith('w:') ? `https://fr.wikipedia.org/wiki/${encodeURIComponent(id.slice(2))}` : `https://www.wikidata.org/wiki/Special:GoToLinkedPage/frwiki/${id}`)}</li>`).join('')}</ul></section>` : ''}</div>
     <footer class="bas"><button class="principal" id="encore">Rejouer</button><div class="paire"><button class="second" id="theme">Changer</button><button class="second" id="retour">Mon ciel</button></div></footer>`, 'fin', 'hard');
   surClic('#theme', introHard);
   surClic('#encore', () => { etat.hard.partie = H.partieNeuve(p.theme, p.mode); suite = 0; stock.sauver(etat); suivanteHard(); });

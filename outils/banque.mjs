@@ -2,6 +2,7 @@
 // Usage : node outils/banque.mjs <dossier des faits> ; voir outils/banque-faits.mjs pour les télécharger.
 import fs from 'node:fs';
 import path from 'node:path';
+import { ECRITES } from './ecrites.mjs';
 const dossier = process.argv[2], sortie = new URL('../data/banque.json', import.meta.url);
 const lire = (f) => JSON.parse(fs.readFileSync(path.join(dossier, f), 'utf8').replaceAll('Dyonisos', 'Dionysos')); // faute dans Wikidata
 let g = 20261227; const alea = () => ((g = (g * 1103515245 + 12345) % 2147483648) / 2147483648);
@@ -45,7 +46,7 @@ const TABOU_NOM = /^(Jésus|Mahomet|Dieu$)|Hitler|Himmler|Goebbels|Göring|Goeri
 const fiches = [], rang = new Map(), questions = [];
 const fiche = (x) => { if (!rang.has(x.id)) { rang.set(x.id, fiches.length); fiches.push([x.id, /^(id |i[A-Z]|e[A-Z])/.test(x.nom) ? x.nom : Maj(x.nom), qui1(x) || x.defaut || '']); } return rang.get(x.id); };
 // Un thème par question : 0 histoire, 1 géographie, 2 sciences, 3 arts et lettres, 4 cinéma et musique, 5 monde et société, 6 sport, 7 jeux vidéo
-const THEME = { film: 4, réalisateur: 4, auteur: 3, compositeur: 4, peintre: 3, capitale: 1, pays: 1, ville: 1, symbole: 2, élément: 2, fleuve: 1, montagne: 1, bataille: 0, mythologie: 3, personnage_fiction: 4, jeu: 7, série: 4, groupe: 4, club: 6, stade: 6, entreprise: 5, animal: 2, drapeau: 1 };
+const THEME = { film: 4, réalisateur: 4, auteur: 3, compositeur: 4, peintre: 3, capitale: 1, pays: 1, ville: 1, symbole: 2, élément: 2, fleuve: 1, montagne: 1, bataille: 0, mythologie: 3, personnage_fiction: 4, jeu: 7, série: 4, groupe: 4, club: 6, stade: 6, entreprise: 5, animal: 2, drapeau: 1, maillots: 6 };
 const ajouter = (enonce, x, fausses, type, n = x.n) => {
   if (fausses.length !== 3 || [x, ...fausses].some((f) => f.nom.length > 46) || (Array.isArray(enonce) && new Set(enonce).size !== 4) || new Set([x.nom, ...fausses.map((f) => f.nom)]).size !== 4 || !(qui1(x) || x.defaut)) return;
   questions.push({ n, type, sujets: [x.id], theme: THEME[type] ?? THEME_GENS[x.g], q: [enonce, fiche(x), fausses.map(fiche)] });
@@ -69,17 +70,22 @@ const commun = (x, y) => [...cle(x)].some((m) => cle(y).has(m));
 const PRIX = [[/^prix Nobel/, 'J’ai reçu le '], [/^Oscar (d|du|de la)/, 'J’ai reçu l’'], [/^(prix (Goncourt|Pulitzer|Turing|Abel|Médicis|Renaudot|Femina|Cervantes|Pritzker))|^prix d'interprétation/, 'J’ai reçu le '], [/^médaille Fields/, 'J’ai reçu la '], [/^Ballon d'or/, 'J’ai gagné le '], [/^César (d|du|de la)/, 'J’ai reçu le '], [/^Palme d'or/, 'J’ai reçu la ']];
 const MASC = { 'écrivain': 'écrivaine', 'auteur': 'autrice', 'compositeur': 'compositrice' };
 const k0 = (o) => o.an !== null;
+const ROMAINS = ' I II III IV V VI VII VIII IX X XI XII XIII XIV XV XVI XVII XVIII XIX XX XXI'.split(' ');
 const EXCLUS_OEUVRE = /^(liste|discographie|bibliographie)/i;
 for (const x of gens) {
   const e = x.f ? 'e' : '', ne = unique(x, 'P569'), mort = unique(x, 'P570'), pub = [];
   const ville = (p) => x.P[p]?.length === 1 && /^[A-ZÉÎÀ]/.test(x.P[p][0].nom) && !/^(Maison|Château|Palais|Hôpital|Domaine|Prison|Fort|Bithynie|Comté|District|Province|Arrondissement|Canton|Raïon|Oblast|Région|Royaume|Empire)|Hospital|Medical|Square|Clinic/.test(x.P[p][0].nom) && x.P[p][0], lieu = ville('P19'), tombe = ville('P20');
   const ok = (t) => t && t.length < 135 && propre(t) && !trahit(t, x.nom);
+  if (x.g === 'foot' && ne > 1935) { // les maillots portés : les plus connus d'abord, et aucun piège n'est passé par ces deux clubs
+    const passe = (y) => (y.P.P54 ?? []).map((v) => v.nom), c2 = [...new Map((x.P.P54 ?? []).filter((v) => v.n > 60 && !/équipe|sélection|réserve|moins de|Olympique d|espoirs|junior|youth/i.test(v.nom)).map((v) => [v.nom, v])).values()].sort((p, q) => q.n - p.n).slice(0, 2).map((v) => v.nom);
+    if (c2.length === 2) ajouter(`Quel footballeur a porté ces deux maillots : ${liste(c2)} ?`, x, pieges(x, gens.filter((y) => y.g === 'foot' && y.f === x.f && unique(y, 'P569')), (y) => Math.abs(unique(y, 'P569') - ne) + Math.abs(y.n - x.n) * 0.4 + (passe(y).some((v) => c2.includes(v)) ? 0 : 12), (y) => c2.every((v) => passe(y).includes(v)) || !passe(y).length), 'maillots');
+  }
   const debut = [lieu && ne ? `Je suis né${e} ${a(lieu.nom)} ${enAn(x, 'P569')}.` : null, ne && mort ? `J’ai vécu de ${dit(ne)} à ${dit(mort)}${/vers/.test(enAn(x, 'P569') + enAn(x, 'P570')) ? ' environ' : ''}.` : ne ? `Je suis né${e} ${enAn(x, 'P569')}.` : null].filter(ok);
   if (!debut.length) continue;
   const milieu = [], prix = (x.P.P166 ?? []).map((v) => { const r = PRIX.find(([re]) => re.test(v.nom)); return r && r[1] + v.nom + '.'; }).find(Boolean);
   if (tombe && mort) milieu.push(`Je suis mort${e} ${a(tombe.nom)} ${enAn(x, 'P570')}.`);
   const vrai = (x.P.P1477 ?? []).map((v) => v.nom).filter((t) => propre(t) && t.length < 45 && /^\p{Lu}\S* .*\p{Lu}/u.test(t) && !trahit(t, x.nom))[0];
-  if (vrai) milieu.push(`Mon nom de naissance est ${vrai}.`);
+  if (vrai && (x.g === 'musique' || x.g === 'cinema')) milieu.push(`Mon nom de naissance est ${vrai}.`);
   const famille = (p) => (x.P[p] ?? []).find((v) => v.n >= 45 && propre(v.nom) && parId.has(v.id));
   const pere = famille('P22'), mere = null, epoux = famille('P26');
   if (pere) milieu.push(`Je suis ${x.f ? 'la fille' : 'le fils'} de ${pere.nom}.`.replace(/ de ([AEIOUYÉÈÊH])/, ' d’$1'));
@@ -97,16 +103,13 @@ for (const x of gens) {
   if (!oeuvre) { titres = (x.P.P800 ?? []).filter((o) => o.n >= 12 && propre(o.nom) && !trahit(o.nom, x.nom)).slice(0, 2); if (titres.length) oeuvre = `On me doit ${liste(titres.map((o) => `« ${o.nom[0].toUpperCase() + o.nom.slice(1)} »`))}.`; }
   if (!ok(oeuvre)) oeuvre = null;
   if (!desc || /^prix/.test(q) || (!x.f && /^(actrice|chanteuse|mannequin et actrice|femme|reine|danseuse|joueuse)/.test(q))) continue;
-  const fin = oeuvre ? [desc, oeuvre] : [desc];
-  const reste = 4 - fin.length, tete = [];
-  tete.push(debut[0]);
-  const dispo = m.filter((t) => !(debut[0].includes('né') && /^J’ai vécu/.test(t)));
-  tete.push(...dispo.slice(0, reste - 1));
-  if (tete.length < reste && debut[1] && !tete.includes(debut[1])) { // on sépare le lieu et la date pour tenir quatre indices
-    tete[0] = `Je suis né${e} ${a(lieu.nom)}.`; if (!ok(tete[0])) continue; tete.splice(1, 0, debut[1]);
-  }
-  if (tete.length !== reste) continue;
-  pub.push(...tete, ...fin);
+  // Pas d'état civil (lieu de naissance, dates) : une époque au plus, et surtout ce que la personne a fait. Sans matière, pas de question.
+  const seules = titres.length > 1 ? titres.map((o) => `${faits.length && oeuvre && !/^On me doit/.test(oeuvre) ? faits[0].verbe : 'On me doit'} « ${Maj(o.nom)} ».`).filter(ok) : [];
+  const siecle = ne && ne < 1900 ? `J’ai vécu ${ne <= 0 ? 'avant notre ère' : `au ${['', 'Ier'][Math.floor((ne + 30) / 100) + 1] ?? `${ROMAINS[Math.floor((ne + 30) / 100) + 1]}e`} siècle`}.` : null;
+  const vivant = m.filter((t) => !/^(Je suis mort|J’ai vécu)/.test(t)), faitsDits = [...vivant, ...(seules.length === 2 ? seules : oeuvre ? [oeuvre] : [])];
+  if (faitsDits.length < 2) continue;
+  const tout4 = [...(siecle && faitsDits.length < 4 ? [siecle] : []), ...faitsDits.slice(0, 3)]; if (tout4.length < 3) continue;
+  pub.push(...tout4.slice(-3)); pub.splice(2, 0, desc);
   const coT = new Set(titres.map((o) => o.id));
   const f = pieges(x, gens.filter((y) => y.g === x.g && y.f === x.f && y.ne), (y) => Math.abs(y.ne - (x.ne ?? 0)) + Math.abs(y.n - x.n) * 0.3 + (commun(x, y) ? 0 : 35), (y) => qui1(y) === qui1(x) || (oeuvres.get(y.id) ?? []).some((o) => coT.has(o.id)) || pub.some((t) => trahit(t, y.nom)));
   // beaucoup de pages dans le monde ne veut pas dire connu : sans œuvre ni prix repéré, un artiste passe en « pointu »
@@ -146,10 +149,8 @@ const decor = (o) => { // de quoi varier le deuxième indice
 for (const o of films) {
   const r = o.P.P57, c = (o.P.P161 ?? []).filter((v) => propre(v.nom) && v.id !== r?.[0]?.id && ['cinema', 'musique', 'sport', undefined].includes(cherche(v.id)?.g));
   if (c.length < 4 || r?.length !== 1) continue;
-  const prix = (o.P.P166 ?? []).find((v) => /^(Oscar du meilleur film$|Palme d'or|Lion d'or|Ours d'or)/.test(v.nom));
-  const L = [`Je suis un film sorti en ${o.an}.`, prix && !/Oscar/.test(prix.nom) ? `J’ai reçu ${/^Palme/.test(prix.nom) ? 'la' : /^Lion/.test(prix.nom) ? 'le' : 'l’'}${/^Ours/.test(prix.nom) ? '' : ' '}${prix.nom}.` : decor(o) ?? `${c[3].nom} joue dans mon histoire.`, `Au générique : ${c[0].nom} et ${c[1].nom}.`, `${r[0].nom} m’a réalisé.`];
-  if (L.some((t) => trahit(t, o.nom))) continue;
-  ajouter(L, o, pieges(o, films, (y) => Math.abs(y.an - o.an) * 3 + Math.abs(y.n - o.n) * 0.2, (y) => y.P.P57?.some((v) => v.id === r[0].id) || y.P.P161?.some((v) => v.id === c[0].id || v.id === c[1].id)), 'film');
+  const e = `Quel film réunit ${c[0].nom} et ${c[1].nom}, devant la caméra de ${r[0].nom} ?`; if (trahit(e, o.nom)) continue;
+  ajouter(e, o, pieges(o, films, (y) => Math.abs(y.an - o.an) * 3 + Math.abs(y.n - o.n) * 0.2, (y) => y.P.P57?.some((v) => v.id === r[0].id) || y.P.P161?.some((v) => v.id === c[0].id || v.id === c[1].id)), 'film');
 }
 
 /* ---- Pays, villes, éléments, géographie ---- */
@@ -215,7 +216,7 @@ const seul = (x, p, n = 0) => (x.P[p]?.length === 1 && x.P[p][0].id && x.P[p][0]
 const debut = (x) => { const l = ['P577', 'P580', 'P571'].map((p) => an(x, p)).filter((v) => v !== null); return l.length ? Math.min(...l) : null; };
 const FAUX = /gravitation|frybread|halogène/i; // attributions fausses ou discutées, repérées en relisant
 const utiles = (k) => tous(k).filter((x) => propre(x.nom) && court(x.nom) && !TABOU.test(x.qui + x.nom) && !TABOU_NOM.test(x.nom) && !FAUX.test(x.nom) && !/camp de|extermination/i.test(x.qui + x.nom));
-const SEUILS = { jeu: [45, 34], studio: [45, 34], série: [70, 50], manga: [45, 32], chanson: [45, 36], hymne: [60, 40], album: [45, 38], groupe: [90, 62], club: [90, 64], stade: [85, 62], plat: [50, 35], 'race de chien': [45, 35], fondateur: [110, 90], entreprise: [110, 90], personnage_fiction: [60, 40], créateur: [60, 40], lune: [70, 45], animal: [110, 88], lieu: [80, 60], île: [110, 88], découverte: [110, 75], 'ville et pays': [175, 145], 'mont et pays': [100, 72], monnaie: [250, 205], langue: [250, 205], drapeau: [260, 215], tournoi: [75, 50], };
+const SEUILS = { jeu: [45, 34], studio: [45, 34], série: [70, 50], manga: [45, 32], chanson: [45, 36], hymne: [60, 40], album: [45, 38], groupe: [90, 62], club: [90, 64], stade: [85, 62], plat: [50, 35], 'race de chien': [45, 35], fondateur: [110, 90], entreprise: [110, 90], personnage_fiction: [60, 40], créateur: [60, 40], lune: [70, 45], animal: [110, 88], lieu: [80, 60], île: [110, 88], découverte: [110, 75], 'ville et pays': [175, 145], 'mont et pays': [100, 72], monnaie: [250, 205], langue: [250, 205], drapeau: [260, 215], tournoi: [75, 50], maillots: [95, 72] };
 
 // Jeux vidéo
 const jeux = utiles('jeu').map((x) => Object.assign(x, { an: debut(x) })).filter((x) => x.an);
@@ -224,16 +225,16 @@ const studios = [...new Set(jeux.map((x) => seul(x, 'P178', 12)).filter(Boolean)
 for (const x of jeux) {
   const s0 = seul(x, 'P178', 12), genre = x.P.P136?.find((v) => propre(v.nom) && v.nom.length > 5), heros = (x.P.P674 ?? []).filter((v) => propre(v.nom) && !trahit(v.nom, x.nom)).slice(0, 2), ed = x.P.P123?.find((v) => propre(v.nom)), p0 = seul(x, 'P495');
   if (s0) sur('studio', 7, `Quel studio a développé le jeu « ${x.nom} », sorti en ${x.an} ?`, x, libre(s0), hasard(libre(s0), studios, (y) => Math.abs(y.n - s0.n) * 0.3));
-  const L = [`Je suis un jeu vidéo sorti en ${x.an}.`, genre && `Mon genre : ${genre.nom}.`, p0 && `Je viens de ce pays : ${p0.nom}.`, (s0 ?? ed) && `${s0 ? 'Mon studio' : 'Mon éditeur'} : ${(s0 ?? ed).nom}.`, heros.length && `On me joue avec, ou contre : ${liste(heros.map((v) => v.nom))}.`].filter((v) => v && !trahit(v, x.nom));
-  if (L.length >= 4) ajouter([...L.slice(0, 2), ...L.slice(-2)], x, hasard(x, jeux, (y) => Math.abs(y.an - x.an) * 2 + ((y.P.P136 ?? []).some((v) => v.id === genre?.id) ? 0 : 6), 14, (y) => (y.P.P178 ?? []).some((v) => (x.P.P178 ?? []).some((w) => w.id === v.id))), 'jeu');
+  const e = heros.length > 1 && `Dans quel jeu croise-t-on ${liste(heros.map((v) => v.nom))} ?`; // le genre, le pays et l'année n'amusent personne
+  if (e && !trahit(e, x.nom)) ajouter(e, x, hasard(x, jeux, (y) => Math.abs(y.an - x.an) * 2 + ((y.P.P136 ?? []).some((v) => v.id === genre?.id) ? 0 : 6), 14, (y) => (y.P.P178 ?? []).some((v) => (x.P.P178 ?? []).some((w) => w.id === v.id)) || (y.P.P674 ?? []).some((v) => heros.some((w) => w.id === v.id))), 'jeu');
 }
 // Séries
 const series = utiles('serie').map((x) => Object.assign(x, { an: debut(x) })).filter((x) => x.an && (/s[ée]rie|sitcom|feuilleton|anim|t[ée]l[ée]|dessin/i.test(x.qui) || !x.qui));
 for (const x of series) x.defaut = `série de ${x.an}`;
 for (const x of series) {
   const joue = (x.P.P161 ?? []).filter((v) => propre(v.nom) && ['cinema', 'musique', undefined].includes(cherche(v.id)?.g) && !trahit(v.nom, x.nom)), cre = x.P.P170?.[0], ch = x.P.P449?.length === 1 && x.P.P449[0], p0 = seul(x, 'P495'), lieu = x.P.P840?.find((v) => /^\p{Lu}/u.test(v.nom) && v.n < 400);
-  const L = [`Je suis une série lancée en ${x.an}.`, ch ? `Ma première chaîne : ${ch.nom}.` : p0 && `Je viens de ce pays : ${p0.nom}.`, lieu && `Mon histoire passe par ici : ${lieu.nom}.`, cre && `Derrière moi : ${cre.nom}.`, joue.length > 3 && `On y a vu ${joue[0].nom} et ${joue[1].nom}.`].filter((v) => v && !trahit(v, x.nom));
-  if (L.length >= 4) ajouter([...L.slice(0, 2), ...L.slice(-2)], x, hasard(x, series, (y) => Math.abs(y.an - x.an) * 2 + (y.P.P495?.[0]?.id === x.P.P495?.[0]?.id ? 0 : 12), 14, (y) => joue.slice(0, 2).some((v) => (y.P.P161 ?? []).some((w) => w.id === v.id)) || (cre && (y.P.P170 ?? []).some((v) => v.id === cre.id))), 'série');
+  const e = joue.length > 3 && `Quelle série réunit ${joue[0].nom} et ${joue[1].nom} ?`;
+  if (e && !trahit(e, x.nom)) ajouter(e, x, hasard(x, series, (y) => Math.abs(y.an - x.an) * 2 + (y.P.P495?.[0]?.id === x.P.P495?.[0]?.id ? 0 : 12), 14, (y) => joue.slice(0, 2).some((v) => (y.P.P161 ?? []).some((w) => w.id === v.id)) || (cre && (y.P.P170 ?? []).some((v) => v.id === cre.id))), 'série');
 }
 // Mangas
 const mangas = utiles('manga').filter((x) => /manga/i.test(x.qui)), auteursManga = [...new Set(mangas.map((x) => seul(x, 'P50')).filter(Boolean).map((v) => libre(v, 'auteur de mangas')))];
@@ -248,8 +249,8 @@ for (const x of tous('chanson').filter((o) => /^hymne national/.test(o.qui) && p
 const groupes = utiles('groupe').map((x) => Object.assign(x, { an: an(x, 'P571') })).filter((x) => x.an > 1900 && /group|duo|trio|boys|girl/i.test(x.qui));
 for (const x of groupes) {
   const m = (x.P.P527 ?? []).filter((v) => propre(v.nom) && !trahit(v.nom, x.nom)), o = (oeuvres.get(x.id) ?? []).filter((v) => /chanté|album/.test(v.verbe) && !trahit(v.nom, x.nom)).sort((p, q) => q.n - p.n), ou = x.P.P740?.length === 1 && x.P.P740[0], p0 = seul(x, 'P495'), genre = x.P.P136?.find((v) => propre(v.nom));
-  const L = [`Nous avons formé notre groupe en ${x.an}.`, ou ? `Tout a commencé ici : ${ou.nom}.` : p0 && `Nous venons de ce pays : ${p0.nom}.`, genre && `Un de nos styles : ${genre.nom}.`, m.length > 1 && `Parmi nous : ${m[0].nom} et ${m[1].nom}.`, o.length && `On nous doit « ${o[0].nom} ».`].filter((v) => v && !trahit(v, x.nom));
-  if (L.length >= 4) ajouter([...L.slice(0, 2), ...L.slice(-2)], x, hasard(x, groupes, (y) => Math.abs(y.an - x.an) + (y.P.P495?.[0]?.id === x.P.P495?.[0]?.id ? 0 : 10), 14, (y) => (y.P.P527 ?? []).some((v) => m.some((w) => w.id === v.id))), 'groupe');
+  const e = m.length > 1 && `Dans quel groupe trouve-t-on ${m[0].nom} et ${m[1].nom} ?`;
+  if (e && !trahit(e, x.nom)) ajouter(e, x, hasard(x, groupes, (y) => Math.abs(y.an - x.an) + (y.P.P495?.[0]?.id === x.P.P495?.[0]?.id ? 0 : 10), 14, (y) => (y.P.P527 ?? []).some((v) => m.some((w) => w.id === v.id))), 'groupe');
 }
 // Clubs, stades, grandes compétitions
 const clubs = utiles('club').filter((x) => x.P.P17?.length === 1 && /football/i.test(x.qui)).map((x) => Object.assign(x, { an: an(x, 'P571') })), nbStade = {};
@@ -257,8 +258,7 @@ for (const x of clubs) for (const v of x.P.P115 ?? []) nbStade[v.id] = (nbStade[
 for (const x of clubs) {
   const st = seul(x, 'P115'), surnom = (x.P.P1449 ?? []).find((v) => propre(v.nom) && v.nom.length > 4), autres = () => hasard(x, clubs, (y) => (y.P.P17[0].id === x.P.P17[0].id ? 0 : 30) + Math.abs(y.n - x.n) * 0.1);
   if (st && nbStade[st.id] === 1) { const e = `Quel club de football joue à domicile ici : ${st.nom} ?`; if (!trahit(e, x.nom)) ajouter(e, x, autres(), 'stade'); }
-  const L = [x.an && `Je suis un club de football fondé en ${x.an}.`, surnom && `On me surnomme « ${surnom.nom} ».`, x.P.P118?.[0] && `Mon championnat : ${x.P.P118[0].nom.replace(/^championnat/, 'le championnat')}.`, st && `Mon stade : ${st.nom}.`, x.P.P159?.length === 1 && `Ma ville : ${x.P.P159[0].nom}.`].filter((v) => v && !trahit(v, x.nom));
-  if (L.length >= 4) ajouter(L.slice(0, 4), x, autres(), 'club');
+  if (surnom && !trahit(surnom.nom, x.nom) && !/^(The |Les |Los |I )?(Blues|Reds|Whites|Rouges|Bleus|Blancs|Tricolor|Albion)$/i.test(surnom.nom)) ajouter(`Quel club de football surnomme-t-on « ${surnom.nom} » ?`, x, autres(), 'club');
 }
 for (const x of tous('tournoi')) {
   const g1 = seul(x, 'P1346'), foot = /^équipe (d'|de |du |des )(.+?) de football$/.exec(g1?.nom ?? '');
@@ -278,8 +278,6 @@ const boites = utiles('entreprise'), patrons = [...new Set(boites.flatMap((x) =>
 for (const x of boites) {
   const p = x.P.P112?.length === 1 && libre(x.P.P112[0]), prod = (x.P.P1056 ?? []).filter((v) => propre(v.nom) && !trahit(v.nom, x.nom)).slice(0, 2), sect = x.P.P452?.find((v) => propre(v.nom)), siege = x.P.P159?.[0], a0 = an(x, 'P571');
   if (p && p.nom.includes(' ')) sur('fondateur', 5, `Qui a fondé cette entreprise : ${x.nom} ?`, x, p, hasard(p, patrons.filter((y) => y.nom.includes(' ')), () => 0, 30));
-  const L = [a0 && `Je suis une entreprise fondée en ${a0}.`, siege && `Mon siège : ${siege.nom}.`, sect && `Mon secteur : ${sect.nom}.`, prod.length && `Je vends notamment : ${liste(prod.map((v) => v.nom))}.`, x.P.P112?.length && `On me doit à ${liste(x.P.P112.slice(0, 3).map((v) => v.nom))}.`].filter((v) => v && !trahit(v, x.nom));
-  if (L.length >= 4) ajouter([...L.slice(0, 2), ...L.slice(-2)], x, hasard(x, boites, (y) => (y.P.P452?.[0]?.id === sect?.id ? 0 : 10), 14), 'entreprise');
 }
 // Personnages de fiction
 const heros = utiles('perso').filter((x) => qui1(x).length > 8 && !/^univers/.test(x.qui)), parents = [...new Set(heros.flatMap((x) => (x.P.P170?.length === 1 && propre(x.P.P170[0].nom) ? [libre(x.P.P170[0], 'auteur')] : [])))].filter((y) => !heros.includes(y) && !/personnage/.test(y.qui));
@@ -303,7 +301,7 @@ ou('ile', 'île', (x) => `À quel pays appartient cette île : ${x.nom} ?`);
 ou('ville', 'ville et pays', (x) => `Dans quel pays se trouve cette ville : ${x.nom} ?`, (x) => !capitales.has(x.id));
 ou('montagne', 'mont et pays', (x) => `Dans quel pays se dresse ce sommet : ${x.nom} ?`);
 // Monnaies, langues, écritures, drapeaux
-const parPays = (p, type, enonce, quoi) => { const l = pays.map((x) => [x, seul(x, p)]).filter(([, v]) => v && propre(v.nom)), rep = [...new Set(l.map(([, v]) => libre(v, quoi)))]; for (const [x, v] of l) sur(type, type === 'monnaie' ? 5 : 1, enonce(x), x, libre(v), hasard(libre(v), rep, () => 0, 60, (y) => trahit(y.nom, x.nom) || x.P[p].some((w) => w.id === y.id))); };
+const parPays = (p, type, enonce, quoi) => { const l = pays.map((x) => [x, seul(x, p)]).filter(([, v]) => v && propre(v.nom)), rep = [...new Set(l.map(([, v]) => libre(v, quoi)))]; for (const [x, v] of l) if (v.nom !== 'euro' && !/^(anglais|français|espagnol|portugais|arabe)$/.test(v.nom)) sur(type, type === 'monnaie' ? 5 : 1, enonce(x), x, libre(v), hasard(libre(v), rep, () => 0, 60, (y) => trahit(y.nom, x.nom) || x.P[p].some((w) => w.id === y.id))); };
 parPays('P38', 'monnaie', (x) => `Quelle est la monnaie de ce pays : ${x.nom} ?`, 'monnaie'); parPays('P37', 'langue', (x) => `Quelle est la langue officielle de ce pays : ${x.nom} ?`, 'langue officielle');
 const noms = new Intl.DisplayNames(['fr'], { type: 'region' }), codes = new Map(); for (let i = 65; i < 91; i++) for (let j = 65; j < 91; j++) { const k = String.fromCharCode(i, j), nm = noms.of(k); if (nm !== k) codes.set(nu(nm).replace(/[^a-z]/g, ''), k); }
 for (const [n, k] of Object.entries({ micronesie: 'FM', republiqueducongo: 'CG', republiquedemocratiqueducongo: 'CD', birmanie: 'MM', kirghizistan: 'KG', palestine: 'PS', vatican: 'VA' })) codes.set(n, k);
@@ -319,22 +317,36 @@ const NOMS_THEMES = ['Histoire', 'Géographie', 'Sciences', 'Arts et lettres', '
 const seuils = (type) => ({ personnage: [115, 82], film: [70, 50], réalisateur: [70, 50], auteur: [60, 38], compositeur: [60, 40], peintre: [45, 30], capitale: [250, 200], pays: [0, 0], ville: [190, 150], symbole: [140, 100], élément: [170, 120], fleuve: [120, 85], montagne: [110, 75], bataille: [70, 50], mythologie: [90, 60], ...SEUILS }[type]);
 const compte = {}; for (const q of questions) { const k = JSON.stringify(q.q[0]); compte[k] = (compte[k] ?? 0) + 1; }
 for (let i = questions.length - 1; i >= 0; i--) if (compte[JSON.stringify(questions[i].q[0])] > 1) questions.splice(i, 1); // même énoncé, deux réponses : ambigu
-// Palier 0, « facile » : dans chaque thème, les sujets les plus lus sur le Wikipédia français (outils/notoriete.mjs), sans qu'un genre prenne toute la place
 const VUES = fs.existsSync(path.join(dossier, 'vues.json')) ? lire('vues.json') : {};
+const vuesDe = (q) => VUES[q.sujets[0]] ?? 0;
+// Les genres les plus secs sont rares : au-delà du plafond, on ne garde que les sujets les plus connus
+const PLAFONDS = { maillots: 260, studio: 40, stade: 30, tournoi: 30, animal: 24, symbole: 16, élément: 14, 'ville et pays': 110, lune: 12, monnaie: 14, langue: 6, ville: 110, capitale: 130, réalisateur: 350, auteur: 600, fleuve: 40, 'créateur': 150, 'race de chien': 45, bataille: 50 };
+const SECS = new Set(['studio', 'stade', 'animal', 'symbole', 'élément', 'lune', 'monnaie', 'langue', 'tournoi', 'bataille']); // passent après toutes les autres
+for (const [type, max] of Object.entries(PLAFONDS)) { const garde = new Set(questions.filter((q) => q.type === type).sort((a, b) => vuesDe(b) - vuesDe(a) || b.n - a.n).slice(0, max)); for (let i = questions.length - 1; i >= 0; i--) if (questions[i].type === type && !garde.has(questions[i])) questions.splice(i, 1); }
+// Palier 0, « facile » : dans chaque thème, les sujets les plus lus sur le Wikipédia français (outils/notoriete.mjs), sans qu'un genre prenne toute la place
 for (const q of questions) { const [a, b] = q.sujets.map((i) => VUES[i] ?? 0); q.vues = b === undefined ? a : Math.min(a, b * 3); }
 // Certains genres restent durs même sur un sujet connu (studio d'un jeu, nom scientifique) : jamais en facile
-const PAR_THEME = 280, PAR_GENRE = 120, ASSEZ_LU = { personnage: 8000, film: 8000, réalisateur: 8000, auteur: 2500, série: 6000, stade: 25000, club: 9000, tournoi: 3000, studio: Infinity, jeu: 1000, animal: Infinity, symbole: 4000, élément: 4000, lune: 4000, découverte: 2500, bataille: 4500, hymne: 2500, fondateur: 5000, entreprise: 5000, monnaie: 4000, peintre: 3500, manga: 3500, 'race de chien': 6000, lieu: 4000, île: 5000 };
+const PAR_THEME = 280, PAR_GENRE = 120, ASSEZ_LU = { maillots: 15000, personnage: 8000, film: 8000, réalisateur: 8000, auteur: 2500, série: 6000, stade: 25000, club: 9000, tournoi: 3000, studio: Infinity, jeu: 1000, animal: Infinity, symbole: 4000, élément: 4000, lune: 4000, découverte: 2500, bataille: 4500, hymne: 2500, fondateur: 5000, entreprise: 5000, monnaie: 4000, peintre: 3500, manga: 3500, 'race de chien': 6000, lieu: 4000, île: 5000 };
 NOMS_THEMES.forEach((_, t) => { const c = {}; let k = 0; for (const q of questions.filter((x) => x.theme === t && x.vues >= (ASSEZ_LU[x.type] ?? 1500)).sort((a, b) => b.vues - a.vues)) { if (k >= PAR_THEME) break; if ((c[q.type] = (c[q.type] ?? 0) + 1) > PAR_GENRE) continue; q.facile = true; k++; } });
 const files = NOMS_THEMES.map(() => [[], [], [], []]);
-for (const q of questions) { const [h, m] = seuils(q.type); const p = q.n >= h ? 1 : q.n >= m ? 2 : 3, peuLu = q.sujets[0] in VUES && VUES[q.sujets[0]] < (q.type === 'personnage' ? 1200 : 300); files[q.theme][q.facile ? 0 : Math.min(3, p + peuLu)].push(q); } // connu ailleurs, peu lu en France : un cran plus dur
+for (const q of questions) { const [h, m] = seuils(q.type); const p = q.type === 'studio' || q.type === 'animal' ? (q.n >= h ? 2 : 3) : q.n >= h ? 1 : q.n >= m ? 2 : 3, peuLu = q.sujets[0] in VUES && VUES[q.sujets[0]] < (q.type === 'personnage' ? 1200 : 300); files[q.theme][q.facile ? 0 : Math.min(3, p + peuLu)].push(q); } // connu ailleurs, peu lu en France : un cran plus dur
 fs.writeFileSync(path.join(dossier, 'sujets.json'), JSON.stringify([...new Set([0, 1].flatMap((k) => [7, 6, 2, 5, 1, 0, 3, 4].flatMap((th) => questions.flatMap((q) => (q.theme === th && q.n >= seuils(q.type)[k] ? q.sujets : [])))))])); // pour outils/notoriete.mjs
 // Chaque palier garde de quoi jouer longtemps : au besoin, on y monte les questions les plus connues du palier suivant
 for (const f of files) for (const [p, but] of [[2, 270], [1, 150]]) { const poids = (q) => q.n / (seuils(q.type)[1] || 1) + Math.min(1, (VUES[q.sujets[0]] ?? 0) / 5000); f[p + 1].sort((a, b) => poids(b) - poids(a)); while (f[p].length < but && f[p + 1].length > 110) f[p].push(f[p + 1].shift()); }
 /** Les genres rares sont répartis tôt dans la file, pour que les films et les portraits ne prennent pas toute la place. */
 const etaler = (l) => { const par = {}; for (const q of melanger(l)) (par[q.type] ??= []).push(q); return Object.values(par).flatMap((g1) => g1.map((q, i) => [(i + alea()) / g1.length ** 0.55, q])).sort((p, q) => p[0] - q[0]).map((p) => p[1]); };
-fs.writeFileSync(sortie, JSON.stringify({ v: 3, fiches, themes: files.map((f) => f.map((l) => etaler(l).map((q) => [Array.isArray(q.q[0]) ? q.q[0].map((t) => t.replace(/([^.])\.\.$/, '$1.')) : q.q[0], ...q.q.slice(1)]))) }));
+// Les questions écrites à la main passent devant : deux pour une question fabriquée, jusqu'à épuisement
+const texte = (e) => (Array.isArray(e) ? e.map((t) => t.replace(/([^.])\.\.$/, '$1.')) : e), ligneFiche = (id, nom, qui) => fiches.push([id, nom, qui]) - 1;
+const PALIER = new Map(NOMS_THEMES.flatMap((_, t) => { let k = 0; return ECRITES.filter((q) => q.theme === t).map((q) => [q, q.niveau < 3 ? q.niveau - 1 : k++ % 5 < 3 ? 2 : 3]); })); // les plus dures se partagent les deux derniers paliers
+const ecrites = (t, p) => melanger(ECRITES.filter((q) => q.theme === t && PALIER.get(q) === p)).map((q) => [q.enonce, ligneFiche(`w:${q.article}`, q.bonne, q.plus), q.fausses.map((f) => ligneFiche('w:', f, '–'))]);
+const themes = files.map((f, t) => f.map((l, p) => { const main = ecrites(t, p), auto = [...etaler(l.filter((q) => !SECS.has(q.type))), ...etaler(l.filter((q) => SECS.has(q.type)))].map((q) => [texte(q.q[0]), ...q.q.slice(1)]), tout = []; while (main.length) { tout.push(...main.splice(0, 2)); if (auto.length) tout.push(auto.shift()); } return [...tout, ...auto]; }));
+// On n'emporte que les fiches qui servent
+const place = new Map(), utilesF = [], num = (i) => { if (!place.has(i)) { place.set(i, utilesF.length); utilesF.push(fiches[i]); } return place.get(i); };
+for (const q of themes.flat(2)) { q[1] = num(q[1]); q[2] = q[2].map(num); if (q[3] !== undefined) q[3] = num(q[3]); }
+for (const [i, k] of place) if (!utilesF[k][2]) utilesF[k] = [...fiches[i].slice(0, 2), '–']; // une mauvaise réponse n'a pas besoin de description
+fs.writeFileSync(sortie, JSON.stringify({ v: 4, fiches: utilesF, themes }));
 if (process.argv[3] === 'faciles') files.forEach((f, i) => { console.log(NOMS_THEMES[i]); const l = [...f[0]].sort((a, b) => a.vues - b.vues); for (const q of [...l.slice(0, 7), ...melanger(l).slice(0, 7)]) console.log(`  ${q.vues} [${q.type}] ${[].concat(q.q[0]).join(' / ').slice(0, 170)} → ${fiches[q.q[1]][1]} | ${q.q[2].map((k) => fiches[k][1]).join(', ')}`); });
 const c = {}; for (const q of questions) c[q.type] = (c[q.type] ?? 0) + 1;
-console.log(questions.length, 'questions', c, fiches.length, 'fiches', Math.round(fs.statSync(sortie).size / 1024) + ' Ko');
-files.forEach((f, i) => console.log(NOMS_THEMES[i], f.map((l) => l.length).join(' / ')));
+console.log(questions.length + ECRITES.length, 'questions, dont', ECRITES.length, 'écrites à la main', c, utilesF.length, 'fiches', Math.round(fs.statSync(sortie).size / 1024) + ' Ko');
+themes.forEach((f, i) => console.log(NOMS_THEMES[i], f.map((l) => l.length).join(' / ')));
 if (+process.argv[3]) { const [n, type] = [+process.argv[3], process.argv[4]]; for (const q of melanger(questions.filter((x) => !type || type.split(',').includes(x.type))).slice(0, n)) console.log(`[${q.type} ${q.n}] ${[].concat(q.q[0]).join(' / ')}  → ${fiches[q.q[1]][1]} (${fiches[q.q[1]][2]}) | ${q.q[2].map((i) => fiches[i][1]).join(', ')}${q.q[3] !== undefined ? ` {${fiches[q.q[3]][1]} : ${fiches[q.q[3]][2]}}` : ''}`); }

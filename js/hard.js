@@ -3,8 +3,8 @@ export const VIES_HARD = 3;
 export const THEMES_HARD = ['Histoire', 'Géographie', 'Sciences', 'Arts et lettres', 'Cinéma et musique', 'Monde et société', 'Sport', 'Jeux vidéo'];
 export const MODES = ['Facile', 'Normal', 'Difficile'];
 const N = THEMES_HARD.length, PALIERS = 4;
-/** rangs : où le joueur en est dans chaque file (thème, palier). records : par difficulté, tout mélangé puis un par thème. tour : les prochains thèmes. choix : dernier réglage de l'annonce. */
-export const hardNeuf = () => ({ parties: 0, justes: 0, records: MODES.map(() => Array(N + 1).fill(0)), rangs: Array.from({ length: N }, () => Array(PALIERS).fill(0)), tour: [], signalees: [], choix: { mode: 1, theme: null }, partie: null });
+/** rangs : où le joueur en est dans chaque file (thème, palier). records : par difficulté, tout mélangé puis un par thème. v : la banque de questions à laquelle ces rangs correspondent. tour : les prochains thèmes. choix : dernier réglage de l'annonce. */
+export const hardNeuf = () => ({ v: 0, parties: 0, justes: 0, records: MODES.map(() => Array(N + 1).fill(0)), rangs: Array.from({ length: N }, () => Array(PALIERS).fill(0)), tour: [], signalees: [], choix: { mode: 1, theme: null }, partie: null });
 /** theme : un numéro de thème, ou null pour tout mélanger. */
 export const partieNeuve = (theme = null, mode = 1) => ({ theme, mode, n: 0, score: 0, justes: 0, serie: 0, mieux: 0, erreurs: 0, rates: [] });
 const place = (theme) => (theme === null ? 0 : theme + 1);
@@ -37,6 +37,7 @@ const cleQ = (enonce, id) => `${id} ${[].concat(enonce)[0].slice(0, 60)}`;
 
 /** Les files sont déjà mélangées : rien ne revient avant d'avoir vu toute la file. */
 export function questionHard(h, banque, hasard = Math.random) {
+  if (h.v !== banque.v) { h.rangs = hardNeuf().rangs; h.v = banque.v; } // nouvelles questions : on les prend depuis le début
   const theme = h.partie.theme ?? themeSuivant(h, hasard), niveau = niveauHard(h.partie.n, h.partie.mode), file = banque.themes[theme][niveau];
   let ligne;
   for (let k = 0; k <= h.signalees.length; k++) { // on saute les questions signalées
@@ -54,6 +55,9 @@ export function signaler(h, q) {
   else h.signalees.push({ cle: q.cle, texte: `${[].concat(q.question ?? q.indices).join(' / ')} → ${q.bonne}` });
 }
 
+/** Question écrite à la main : sa fiche porte le titre d'un article, et « qui » raconte le petit plus. */
+export const ecrite = (q) => q.fiche.id.startsWith('w:');
+
 /** valeur : 4 au premier indice, 1 au dernier, 2 pour une question directe. */
 export function repondreHard(h, q, juste, valeur) {
   const p = h.partie;
@@ -63,7 +67,7 @@ export function repondreHard(h, q, juste, valeur) {
     p.serie++; p.justes++; h.justes++; p.mieux = Math.max(p.mieux, p.serie);
     p.score += valeur;
     if (p.serie % 5 === 0) p.score += 5; // prime toutes les cinq bonnes réponses de suite
-  } else { p.serie = 0; p.erreurs++; p.rates.push([q.fiche.id, q.sujet ? `${q.fiche.nom} : ${q.bonne}` : q.fiche.nom, q.fiche.qui]); }
+  } else { p.serie = 0; p.erreurs++; p.rates.push([q.fiche.id, q.sujet ? `${q.fiche.nom} : ${q.bonne}` : ecrite(q) && q.question ? `${q.question} ${q.bonne}` : q.fiche.nom, q.fiche.qui]); }
   return p;
 }
 export const finiHard = (p) => p.erreurs >= VIES_HARD;
@@ -80,7 +84,7 @@ const entier = (x) => Number.isInteger(x) && x >= 0;
 export function relireHard(b) {
   const h = hardNeuf();
   if (!b || typeof b !== 'object') return h;
-  for (const c of ['parties', 'justes']) if (entier(b[c])) h[c] = b[c];
+  for (const c of ['v', 'parties', 'justes']) if (entier(b[c])) h[c] = b[c];
   if (Array.isArray(b.records) && b.records.length === MODES.length && b.records.every((l) => Array.isArray(l) && l.length === N + 1 && l.every(entier))) h.records = b.records.map((l) => [...l]);
   else { // avant Comète, il n'y avait que le mode Hard : ses records passent en Difficile (« Sport et jeux » va à Sport)
     if (entier(b.record)) h.records[2][0] = b.record;
@@ -93,7 +97,7 @@ export function relireHard(b) {
   if (b.choix && mode(b.choix.mode) && theme(b.choix.theme)) h.choix = { mode: b.choix.mode, theme: b.choix.theme };
   const p = b.partie;
   if (p && ['n', 'score', 'justes', 'serie', 'mieux', 'erreurs'].every((c) => entier(p[c])) && p.erreurs < VIES_HARD
-    && Array.isArray(p.rates) && p.rates.every((r) => Array.isArray(r) && /^Q\d+$/.test(r[0]) && r.slice(1).every((t) => typeof t === 'string'))
+    && Array.isArray(p.rates) && p.rates.every((r) => Array.isArray(r) && /^(Q\d+$|w:.)/.test(r[0]) && r.slice(1).every((t) => typeof t === 'string'))
     && theme(p.theme ?? null) && mode(p.mode ?? 2)) h.partie = { ...p, theme: p.theme ?? null, mode: p.mode ?? 2 };
   return h;
 }

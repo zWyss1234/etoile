@@ -29,3 +29,8 @@ questions signalées écartées (liste à copier dans les réglages). `etat.jour
 Version 10 (28/12/2026). Le mode Hard s'appelle Comète à l'écran (le code garde les noms `hard`). Trois difficultés (`mode` 0 à 2) et quatre paliers de
 questions : le palier 0, « facile », est choisi selon les lectures du Wikipédia français (`outils/notoriete.mjs`, entre deux passages de `outils/banque.mjs`).
 Sport et jeux vidéo sont deux thèmes. Records par difficulté et par thème ; ceux du mode Hard passent en Difficile.
+
+Version 11 (29/12/2026). Comète amuse au lieu de réciter : 579 questions écrites à la main (`outils/ecrites/*.txt`, une ligne chacune, format en tête de
+`outils/ecrites.mjs`) passent devant les questions fabriquées, deux pour une. Les fabriquées n'ont plus d'état civil, de genre ni de pays de jeu ; les genres secs
+(stades, studios, symboles…) sont rares et en fin de file. Après un ajout : `node outils/verifier-ecrites.mjs <fichier cache>`, puis `node outils/banque.mjs <faits>`.
+`h.v` retient la banque jouée : quand elle change, les files repartent du début, les records restent.
