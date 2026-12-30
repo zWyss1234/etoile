@@ -1,4 +1,5 @@
 import { hardNeuf, relireHard } from './hard.js';
+import { relireDefi } from './defi.js';
 // Règles de mémoire. Aucune dépendance à l'écran ni à l'horloge : le jour est toujours passé en paramètre.
 export const INTERVALLES = [1, 3, 7, 16, 35];
 export const CHANGEMENT_DE_JOUR = 4; // heure du matin
@@ -13,7 +14,7 @@ export function etatNeuf() {
   return {
     v: 1, etoiles: {}, record: 0, nuits: 0, nuit: null,
     serie: { n: 0, dernier: null, pardon: null }, jours: [],
-    reglages: { sons: true, lent: false }, hard: hardNeuf(),
+    reglages: { sons: true, lent: false }, hard: hardNeuf(), defi: null, defis: [],
   };
 }
 
@@ -84,6 +85,7 @@ export function relire(brut) {
     for (let d = etat.serie.dernier, k = Math.min(etat.serie.n, 14); k > 0; d--) if (d !== etat.serie.pardon) { etat.jours.unshift(d); k--; }
   for (const c of ['sons', 'lent']) if (typeof brut.reglages?.[c] === 'boolean') etat.reglages[c] = brut.reglages[c];
   etat.hard = relireHard(brut.hard);
+  Object.assign(etat, relireDefi(brut));
   const n = brut.nuit;
   const ids = (l) => Array.isArray(l) && l.every((x) => typeof x === 'string');
   if (n && entier(n.jour) && ['rallumer', 'duel', 'ascension', 'fini'].includes(n.etape)

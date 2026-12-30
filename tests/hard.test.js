@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { hardNeuf, partieNeuve, questionHard, repondreHard, finiHard, cloreHard, relireHard, niveauHard, rythme, signaler, recordDe, THEMES_HARD, MODES } from '../js/hard.js';
+import { hardNeuf, partieNeuve, questionHard, repondreHard, finiHard, cloreHard, relireHard, niveauHard, rythme, signaler, recordDe, revanchesDues, RETOURS, THEMES_HARD, MODES } from '../js/hard.js';
 import { etatNeuf, relire } from '../js/memoire.js';
 const banque = JSON.parse(readFileSync(new URL('../data/banque.json', import.meta.url), 'utf8'));
 
@@ -75,4 +75,26 @@ test('la progression de Comète survit à un rechargement, les données abîmée
   assert.equal(v9.partie.mode, 2); assert.equal(v9.signalees.length, 1); assert.deepEqual(v9.rangs, hardNeuf().rangs);
   assert.deepEqual(relireHard(undefined), hardNeuf()); // sauvegarde d'avant le mode Hard
   assert.equal(relireHard({ partie: { ...partieNeuve(), rates: [['<img>', 'a', 'b']] } }).partie, null);
+});
+test('une question ratée revient en revanche après 1, 4 puis 12 jours, avec un bonus', () => {
+  const h = hardNeuf(); h.partie = partieNeuve(6, 1);
+  const q = questionHard(h, banque, Math.random, 100); repondreHard(h, q, false, 2, 100);
+  assert.ok(!questionHard(h, banque, Math.random, 100).revanche, 'pas le jour même');
+  const rangs = JSON.stringify(h.rangs); let jour = 100;
+  for (const attente of RETOURS) {
+    jour += attente; h.partie = partieNeuve(6, 1); h.partie.n = 1;
+    assert.equal(revanchesDues(h, 6, jour - 1).length, 0); assert.equal(revanchesDues(h, 5, jour).length, 0); assert.equal(revanchesDues(h, null, jour).length, 1);
+    const r = questionHard(h, banque, Math.random, jour); assert.equal(r.cle, q.cle); assert.ok(r.revanche);
+    repondreHard(h, r, true, 2, jour); assert.equal(h.partie.score, 5); assert.equal(JSON.stringify(h.rangs), rangs);
+  }
+  assert.equal(h.revanches.length, 0, 'acquise après trois réussites');
+});
+test('une revanche ratée recommence, une question signalée ou abîmée disparaît', () => {
+  const h = hardNeuf(); h.partie = partieNeuve(null, 1);
+  const q = questionHard(h, banque, Math.random, 10); repondreHard(h, q, false, 2, 10);
+  const r = questionHard(h, banque, Math.random, 11); assert.ok(r.revanche); repondreHard(h, r, false, 2, 11);
+  assert.deepEqual([h.revanches.length, h.revanches[0].pas, h.revanches[0].du, 'revanche' in h.revanches[0].q], [1, 0, 12, false]);
+  assert.deepEqual(relireHard(JSON.parse(JSON.stringify(h))).revanches, JSON.parse(JSON.stringify(h.revanches)));
+  assert.equal(relireHard({ revanches: [{ du: 1, pas: 0, q: { bonne: 'x' } }, null] }).revanches.length, 0);
+  signaler(h, q); assert.equal(h.revanches.length, 0);
 });

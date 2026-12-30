@@ -34,3 +34,9 @@ Version 11 (29/12/2026). Comète amuse au lieu de réciter : 579 questions écri
 `outils/ecrites.mjs`) passent devant les questions fabriquées, deux pour une. Les fabriquées n'ont plus d'état civil, de genre ni de pays de jeu ; les genres secs
 (stades, studios, symboles…) sont rares et en fin de file. Après un ajout : `node outils/verifier-ecrites.mjs <fichier cache>`, puis `node outils/banque.mjs <faits>`.
 `h.v` retient la banque jouée : quand elle change, les files repartent du début, les records restent.
+
+Version 12 (30/12/2026). Trois jeux à l'accueil : la Nuit (blanc), Comète (jaune), le Défi (bleu glacier). Les questions de Comète et du Défi prennent la couleur de leur
+thème et un grand dessin (`js/dessins.js`) ; `data-jeu` sur `body` donne la couleur des boutons. La feuille de réponse est jaune quand c'est juste, blanche sinon.
+- Défi (`js/defi.js`) : dix questions écrites à la main, tirées du numéro du jour, donc identiques pour tous à banque égale. `etat.defi` et `etat.defis`.
+- Revanches (`js/hard.js`) : une question ratée, en Comète ou au Défi, revient après 1, 4 puis 12 jours, avec +3 ; `h.faites` évite de reposer dans Comète celles du Défi.
+- 864 questions écrites à la main. Une ligne `# Version …` dans `outils/ecrites/*.txt` ouvre un nouveau lot, qui passe devant dans Comète.

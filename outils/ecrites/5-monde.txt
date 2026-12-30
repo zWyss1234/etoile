@@ -76,3 +76,28 @@
 3|Quel peuple du Pacifique a construit des pistes d'atterrissage en bois pour attirer les avions ?|Les adeptes du culte du cargo|Les Maoris;Les Rapanui;Les Hawaïens|Sur l'île de Tanna, on attend encore un mystérieux « John Frum ».|Culte du cargo|Tanna;Frum
 3|Quel mot finnois parle d'un courage têtu face à l'impossible ?|Sisu|Hygge;Lagom;Sauna|Les Finlandais disent qu'il ne se traduit pas. Hygge, lui, est danois.|Sisu|Finlan
 3|Que signifie le mot japonais « tsundoku » ?|Acheter des livres et ne pas les lire|Marcher seul la nuit;Rater son train;Rire au mauvais moment|Tu en connais sûrement un exemple, peut-être chez toi.|Tsundoku|livres
+# Version 12
+1|Quel pays a inventé la pizza ?|L'Italie|La Grèce;Les États-Unis;L'Espagne|À Naples, le métier de pizzaïolo est classé par l'Unesco.|Pizza|Naples
+1|Quelle fête célèbre-t-on le 14 février ?|La Saint-Valentin|Halloween;La Saint-Patrick;L'Épiphanie|Au Japon, ce sont les femmes qui offrent le chocolat. Les hommes répondent un mois après.|Saint-Valentin|Japon;chocolat
+1|Quelle couleur porte-t-on à la Saint-Patrick ?|Le vert|Le rouge;Le bleu;L'orange|À Chicago, on teint même la rivière.|Fête de la Saint-Patrick|Chicago
+1|Que cherche-t-on dans la galette des Rois ?|Une fève|Une amande amère;Une pièce d'or;Une bougie|Autrefois, c'était un vrai haricot. Aujourd'hui, on les collectionne.|Galette des rois|fève
+1|Quelle marque a pour logo une virgule et un slogan « Just do it » ?|Nike|Adidas;Puma;Reebok|Une étudiante a dessiné le logo pour 35 dollars.|Nike|35 dollars
+1|🍀🍺🎻 Quel pays se cache derrière ces emojis ?|L'Irlande|L'Écosse;L'Allemagne;La Belgique|Son symbole officiel n'est pas le trèfle, mais la harpe.|Armoiries de l'Irlande|harpe
+1|Quelle marque allemande a inventé les bonbons en forme d'ours ?|Haribo|Carambar;Chupa Chups;Tic Tac|Le nom vient de Hans Riegel, Bonn.|Haribo|Riegel
+1|Quel champignon cherche-t-on sous la terre avec un chien ou un cochon ?|La truffe|Le navet;Le safran;La châtaigne|On préfère le chien : le cochon la mange.|Truffe (champignon)|chien
+2|Quel artiste a dessiné le logo des sucettes Chupa Chups ?|Salvador Dalí|Pablo Picasso;Andy Warhol;Joan Miró|En 1969, sur un coin de table. Il a conseillé de le mettre sur le dessus.|Chupa Chups|Dalí;1969
+2|Quel fruit sent si mauvais qu'il est interdit dans des hôtels d'Asie ?|Le durian|Le litchi;Le ramboutan;La papaye|Ses fans le surnomment pourtant le roi des fruits.|Durian|odeur
+2|Quelle épice vaut parfois plus cher que l'or, dit-on ?|Le safran|Le poivre;La vanille;La cannelle|Il faut environ 150 000 fleurs pour un seul kilo.|Safran (épice)|150 000
+2|Quel pays compte plus de 800 langues ?|La Papouasie-Nouvelle-Guinée|L'Inde;Le Nigeria;Le Brésil|Pour neuf à douze millions d'habitants, selon les comptages.|Papouasie-Nouvelle-Guinée|langues
+2|Quelle phrase magique ouvre la caverne d'Ali Baba ?|« Sésame, ouvre-toi »|« Abracadabra »;« Hocus Pocus »;« Lumos »|Le conte n'était pas dans Les Mille et Une Nuits d'origine : un Français l'a ajouté.|Ali Baba et les Quarante Voleurs|Galland;Sésame
+2|Quel réseau social a commencé comme un trombinoscope d'étudiants ?|Facebook|Snapchat;LinkedIn;Pinterest|Le bleu vient de ce que Mark Zuckerberg voit mal le rouge et le vert.|Facebook|Harvard
+2|Que fait-on en Espagne aux douze coups de minuit, le 31 décembre ?|On mange douze grains de raisin|On casse une assiette;On saute dans la mer;On brûle une chaussure|Un grain par coup de cloche. C'est plus difficile qu'il n'y paraît.|Réveillon de la Saint-Sylvestre|raisin;Espagne
+2|Quel métier faisait le colonel Sanders avant ses poulets frits ?|Un peu de tout, dont pompiste|Général;Médecin;Éleveur d'autruches|Il a vraiment lancé KFC à plus de 60 ans.|Harland Sanders|station-service
+2|Je suis une ville trois fois sainte // Juifs, chrétiens et musulmans m'aiment // Mon mur reçoit des petits papiers // Un dôme doré me domine|Jérusalem|La Mecque;Bethléem;Istanbul|On retire les papiers deux fois par an, pour les enterrer.|Jérusalem|dôme;Mur
+3|Quel pays a interdit le Kinder Surprise à cause du jouet ?|Les États-Unis|Le Canada;L'Allemagne;La Chine|Une loi de 1938 interdit de cacher un objet dans un aliment.|Kinder Surprise|États-Unis
+3|Quelle monnaie de l'île de Yap pèse jusqu'à quatre tonnes ?|Des disques de pierre|Des dents de baleine;Des coquillages géants;Des lingots de fer|L'une d'elles est au fond de la mer. Elle a toujours un propriétaire.|Monnaie de pierre|Yap
+3|Quel mot allemand décrit la joie devant le malheur des autres ?|Schadenfreude|Weltschmerz;Zeitgeist;Wanderlust|En français, il faut six mots pour le dire.|Schadenfreude|joie
+3|Quelle entreprise japonaise a tenu plus de 1 400 ans ?|Kongō Gumi|Nintendo;Toyota;Mitsubishi|Fondée en 578 pour construire des temples.|Kongō Gumi|578
+3|Dans quel pays l'année a-t-elle 13 mois ?|L'Éthiopie|Le Népal;La Mongolie;Le Yémen|Son calendrier a aussi sept à huit ans de retard sur le nôtre.|Calendrier éthiopien|treizième mois
+3|Quelle femme a survécu à une chute de 10 000 mètres sans parachute ?|Vesna Vulović|Juliane Koepcke;Amelia Earhart;Valentina Terechkova|Hôtesse de l'air, en 1972. Elle ne se souvenait de rien et n'avait pas peur de l'avion.|Vesna Vulović|1972
+3|Je suis un langage à moi tout seul // Je m'écris avec des points // On me lit avec les doigts // Un garçon de 15 ans m'a inventé|Le braille|Le morse;Le sténo;L'espéranto|Louis Braille s'était crevé un œil dans l'atelier de son père, à 3 ans.|Louis Braille|atelier

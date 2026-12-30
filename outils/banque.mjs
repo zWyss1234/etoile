@@ -338,13 +338,13 @@ const etaler = (l) => { const par = {}; for (const q of melanger(l)) (par[q.type
 // Les questions écrites à la main passent devant : deux pour une question fabriquée, jusqu'à épuisement
 const texte = (e) => (Array.isArray(e) ? e.map((t) => t.replace(/([^.])\.\.$/, '$1.')) : e), ligneFiche = (id, nom, qui) => fiches.push([id, nom, qui]) - 1;
 const PALIER = new Map(NOMS_THEMES.flatMap((_, t) => { let k = 0; return ECRITES.filter((q) => q.theme === t).map((q) => [q, q.niveau < 3 ? q.niveau - 1 : k++ % 5 < 3 ? 2 : 3]); })); // les plus dures se partagent les deux derniers paliers
-const ecrites = (t, p) => melanger(ECRITES.filter((q) => q.theme === t && PALIER.get(q) === p)).map((q) => [q.enonce, ligneFiche(`w:${q.article}`, q.bonne, q.plus), q.fausses.map((f) => ligneFiche('w:', f, '–'))]);
+const ecrites = (t, p) => melanger(ECRITES.filter((q) => q.theme === t && PALIER.get(q) === p)).sort((a, b) => b.lot - a.lot).map((q) => [q.enonce, ligneFiche(`w:${q.article}`, q.bonne, q.plus), q.fausses.map((f) => ligneFiche('w:', f, '–'))]);
 const themes = files.map((f, t) => f.map((l, p) => { const main = ecrites(t, p), auto = [...etaler(l.filter((q) => !SECS.has(q.type))), ...etaler(l.filter((q) => SECS.has(q.type)))].map((q) => [texte(q.q[0]), ...q.q.slice(1)]), tout = []; while (main.length) { tout.push(...main.splice(0, 2)); if (auto.length) tout.push(auto.shift()); } return [...tout, ...auto]; }));
 // On n'emporte que les fiches qui servent
 const place = new Map(), utilesF = [], num = (i) => { if (!place.has(i)) { place.set(i, utilesF.length); utilesF.push(fiches[i]); } return place.get(i); };
 for (const q of themes.flat(2)) { q[1] = num(q[1]); q[2] = q[2].map(num); if (q[3] !== undefined) q[3] = num(q[3]); }
 for (const [i, k] of place) if (!utilesF[k][2]) utilesF[k] = [...fiches[i].slice(0, 2), '–']; // une mauvaise réponse n'a pas besoin de description
-fs.writeFileSync(sortie, JSON.stringify({ v: 4, fiches: utilesF, themes }));
+fs.writeFileSync(sortie, JSON.stringify({ v: 5, fiches: utilesF, themes }));
 if (process.argv[3] === 'faciles') files.forEach((f, i) => { console.log(NOMS_THEMES[i]); const l = [...f[0]].sort((a, b) => a.vues - b.vues); for (const q of [...l.slice(0, 7), ...melanger(l).slice(0, 7)]) console.log(`  ${q.vues} [${q.type}] ${[].concat(q.q[0]).join(' / ').slice(0, 170)} → ${fiches[q.q[1]][1]} | ${q.q[2].map((k) => fiches[k][1]).join(', ')}`); });
 const c = {}; for (const q of questions) c[q.type] = (c[q.type] ?? 0) + 1;
 console.log(questions.length + ECRITES.length, 'questions, dont', ECRITES.length, 'écrites à la main', c, utilesF.length, 'fiches', Math.round(fs.statSync(sortie).size / 1024) + ' Ko');
